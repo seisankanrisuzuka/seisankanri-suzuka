@@ -440,8 +440,8 @@ body.on-stage .arch-toggle span{display:none}
 .el-who{font-weight:700;color:#0f172a}
 .el-who small{display:block;font-weight:400;color:#64748b;font-size:10.5px}
 </style>
-  <script src="firebase-config.js?v=20261125a"></script>
-  <script src="sync.js?v=20261125a"></script>
+  <script src="firebase-config.js?v=20261207a"></script>
+  <script src="sync.js?v=20261207a"></script>
 </head>
 <body>
 <header><div><h1>生産管理システム</h1></div></header>
@@ -1237,6 +1237,22 @@ function renderHoleEntryForms(){const panel=$("holeEntryPanel"),area=$("holeEntr
 window.setHoleMeta=(i,key,input)=>{const item=pendingCsvFiles[i];if(!item)return;let value=input&&typeof input==='object'?input.value:String(input??'');if(key==='holeDiameters'){value=value.normalize('NFKC').replace(/[、]/g,',');if(input&&typeof input==='object')input.value=value;}item[key]=value};
 function normalizedHoleData(item){const normalized=String(item.holeDiameters||"").normalize('NFKC').replace(/[、]/g,',');const holeDiameters=[...new Set(normalized.split(/[,\s]+/).map(x=>x.trim()).filter(Boolean))];const raw=Number(item.holeCount);const holeCount=Number.isFinite(raw)&&raw>0?Math.floor(raw):0;return {holeCount,holeDiameters}};
 $("csvFile").addEventListener("change",async e=>{pendingCsvFiles=[];for(const f of [...e.target.files]){try{const text=await decodeCsvFile(f);const rows=parseCsvObjects(text);pendingCsvFiles.push({file:f,text,rows,holeDiameters:"",holeCount:""});}catch(err){}}const count=pendingCsvFiles.reduce((a,x)=>a+x.rows.length,0);renderHoleEntryForms();$("registerMsg").textContent=`選択：${pendingCsvFiles.length}ファイル、部材 ${count}行。各リストの穴径と合計穴数を入力してから反映してください。`;});
+function confirmCsvOverwrite(duplicates,newCount){
+ return new Promise(resolve=>{
+  document.getElementById("csvOverwriteModal")?.remove();
+  const m=document.createElement("div");m.id="csvOverwriteModal";m.className="done-modal-back";
+  const rowsHtml=duplicates.map(({fileName,existing})=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;margin-bottom:6px"><div style="min-width:0"><div style="font-size:13px;font-weight:700;color:#0f172a;overflow-wrap:anywhere">${esc(fileName)}</div><div style="font-size:11px;color:#475569;margin-top:2px">${esc(existing.job||"－")}${existing.destination?` ／ ${esc(existing.destination)}`:""}（納期 ${esc(dueLabel(existing))}）</div></div><span style="display:inline-block;padding:2px 8px;border-radius:6px;background:#1d4ed8;color:#fff;font-weight:800;font-size:12px;flex-shrink:0">${esc(existing.serial)}</span></div>`).join("");
+  const extraNote=newCount>0?`<p class="help" style="margin:6px 0 0;font-size:11px">※ほかに新規登録 ${newCount}ファイルもあわせて取り込みます。</p>`:"";
+  m.innerHTML=`<div class="done-modal-card" role="dialog" aria-modal="true" style="width:min(92vw,440px)"><h3 style="color:#b45309;margin-bottom:6px">上書き確認</h3><p style="margin:0 0 10px;font-size:13px;font-weight:700;color:#0f172a">同じファイル名のリストがすでに登録されています。上書きしますか？</p><div style="max-height:240px;overflow-y:auto">${rowsHtml}</div>${extraNote}<div class="done-modal-btns" style="margin-top:12px"><button class="btn" id="csvOverwriteYesBtn" type="button">はい</button><button class="btn secondary" id="csvOverwriteCancelBtn" type="button">キャンセル</button></div></div>`;
+  document.body.appendChild(m);
+  const finish=ok=>{m.remove();resolve(ok);};
+  document.getElementById("csvOverwriteYesBtn").onclick=()=>finish(true);
+  document.getElementById("csvOverwriteCancelBtn").onclick=()=>finish(false);
+  m.addEventListener("click",e=>{if(e.target===m)finish(false);});
+  m.addEventListener("keydown",e=>{if(e.key==="Escape")finish(false);});
+  document.getElementById("csvOverwriteCancelBtn").focus();
+ });
+}
 $("importCsvBtn").onclick=async()=>{
  const btn=$("importCsvBtn");
  if(btn&&btn.disabled)return;
@@ -1249,6 +1265,20 @@ $("importCsvBtn").onclick=async()=>{
  if(!job&&!destination){$("registerMsg").textContent="工事名または納入先を入力してください。";return}
  if(btn)btn.disabled=true;
  try{
+  const duplicates=[];let newFilesCount=0;
+  for(const item of pendingCsvFiles){
+   if(!item.rows||!item.rows.length)continue;
+   const existing=lists.find(l=>l.sourceFile===item.file.name);
+   if(existing)duplicates.push({fileName:item.file.name,existing});
+   else newFilesCount++;
+  }
+  if(duplicates.length){
+   const ok=await confirmCsvOverwrite(duplicates,newFilesCount);
+   if(!ok){
+    $("registerMsg").textContent="上書きをキャンセルしました。既存のリストは変更していません。";
+    return;
+   }
+  }
   let added=0,updated=0,skipped=0,rowsCount=0;const importedSerials=[];
   for(const item of pendingCsvFiles){const rows=item.rows.map(e=>({...e.row,processType:selectedCutMethod||e.row.processType||(isFullyOutsourced?"外注":"")}));if(!rows.length){skipped++;continue}rowsCount+=rows.length;
     const sourceFile=item.file.name.replace(/\.csv$/i,"");
