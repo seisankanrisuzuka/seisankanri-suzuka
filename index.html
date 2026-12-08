@@ -440,8 +440,8 @@ body.on-stage .arch-toggle span{display:none}
 .el-who{font-weight:700;color:#0f172a}
 .el-who small{display:block;font-weight:400;color:#64748b;font-size:10.5px}
 </style>
-  <script src="firebase-config.js?v=20261207a"></script>
-  <script src="sync.js?v=20261207a"></script>
+  <script src="firebase-config.js?v=20261208d"></script>
+  <script src="sync.js?v=20261208d"></script>
 </head>
 <body>
 <header><div><h1>生産管理システム</h1></div></header>
@@ -478,7 +478,7 @@ body.on-stage .arch-toggle span{display:none}
 <div class="field"><label>配送方法（リスト共通）</label><select id="metaDeliveryMethod"><option value="">未指定</option><option>配達</option><option>本社引取</option><option>亀山引取</option><option>宅配便</option><option>傭車(宵積み)</option><option>傭車(当日積み)</option><option>外注先から直送</option></select></div>
 <div class="field"><label>必要工程（共通、該当する工程にチェック）</label><div id="metaProcessChoices" class="processes"></div><p class="help">チェックした工程だけが工程表に登録されます。チェックが1つもない場合は全工程外注として扱い、工程表には表示せず配達表で管理します。</p></div>
 <div class="field"><label>CSVファイル（複数選択可）</label><input id="csvFile" type="file" accept=".csv,text/csv" multiple></div>
-<div class="panel" id="holeEntryPanel" style="display:none;margin-top:12px"><h3>穴径・合計穴数（リストごと）</h3><p class="help">穴径が複数ある場合は、カンマ区切りで入力してください。穴数は径ごとに分けず、リスト全体の合計を入力します。</p><div id="holeEntryArea"></div></div>
+<div class="panel" id="holeEntryPanel" style="display:none;margin-top:12px"><h3>穴径・合計穴数（リストごと）</h3><p class="help">各リストに対応する「穴情報CSV」を選ぶと、部材番号（リストCSVのB列と穴情報CSVのA列）を照合し、L列の穴データから穴径と合計穴数を自動計算します。手入力や修正も可能です。</p><div id="holeEntryArea"></div></div>
 <p class="help">対応列（ヘッダーなし）：A 番号、B 部品名、C 個数、D 残数（無視）、E 板厚、F 材質、G 横寸法、H 縦寸法、I 切断長、J マーク長、K 角重量（1枚あたり）、L 実重量（総重量計算には不使用）。ファイル名はリストの識別名として使います。上の共通情報は次回も入力しやすいよう保存します。</p>
 <div class="row"><button class="btn" id="importCsvBtn">CSVを読み込んで反映</button><button class="btn secondary" type="button" id="clearCsvMetaBtn">入力をクリア</button></div>
 <div id="registerMsg" class="help" style="margin-top:10px"></div>
@@ -922,7 +922,7 @@ $("regEditLogClearBtn")?.addEventListener("click",()=>{if($("regEditLogSearch"))
 let editingListSerial=null;
 function openEditList(serial){const l=lists.find(x=>String(x.serial)===String(serial));if(!l)return;editingListSerial=String(serial);$('editListSerial').textContent='工程番号：'+serial;$('editDue').value=dueStart(l)||'';$('editDueEnd').value=dueEnd(l)||dueStart(l)||'';$('editCustomer').value=l.customer||'';$('editJob').value=l.job||'';$('editDestination').value=l.destination||'';$('editDeliveryMethod').value=l.deliveryMethod||'';$('editCutMethod').value=l.cutMethod||'';$('editHoleDiameters').value=(l.holeDiameters||[]).join(', ');$('editHoleCount').value=l.holeCount??0;$('editNote').value=l.deliveryNote!==undefined?l.deliveryNote:'';$('editNote').placeholder=longSizeNote(l)?'未入力時の自動表示：'+longSizeNote(l):'配達表の備考と連動します';$('editProcessChoices').innerHTML=PROCESSES.map(p=>`<label><input type="checkbox" name="editProcess" value="${p}" ${(l.processes||[]).includes(p)?'checked':''}> ${p}</label>`).join('');$('editListMsg').textContent='';$('editListModal').style.display='block';}
 function closeEditList(){$('editListModal').style.display='none';editingListSerial=null}
-function saveEditList(){const l=lists.find(x=>String(x.serial)===String(editingListSerial));if(!l)return;const afterDue=$('editDue').value,afterDueEnd=$('editDueEnd').value||afterDue;if(!afterDue){$('editListMsg').textContent='納期を入力してください。';return}if(afterDueEnd<afterDue){$('editListMsg').textContent='納期の終了日は開始日以降にしてください。';return}const raw=$('editHoleDiameters').value.normalize('NFKC').replace(/[、，]/g,',');const diameters=[...new Set(raw.split(/[;,\s]+/).map(x=>x.trim()).filter(Boolean))];if(diameters.some(x=>!/^[0-9]+(?:\.[0-9]+)?$/.test(x))){$('editListMsg').textContent='穴径は数字で入力してください。例：10, 14, 18';return}const hc=$('editHoleCount').value;const holeCount=hc===''?0:Number(hc);if(!Number.isInteger(holeCount)||holeCount<0){$('editListMsg').textContent='合計穴数は0以上の整数で入力してください。';return}const nextProcesses=[...document.querySelectorAll('#editProcessChoices input[name="editProcess"]:checked')].map(x=>x.value);const beforeDue=dueStart(l)||'';const beforeDueEnd=dueEnd(l)||dueStart(l)||'';const beforeCustomer=String(l.customer||'').trim();const beforeJob=String(l.job||'').trim();const beforeDest=String(l.destination||'').trim();const beforeDeliv=String(l.deliveryMethod||'');const beforeCut=String(l.cutMethod||'');const beforeDias=[...new Set((l.holeDiameters||[]).map(x=>String(x).trim()).filter(Boolean))];const beforeHoleCount=Number(l.holeCount??0);const beforeNote=l.deliveryNote!==undefined?String(l.deliveryNote):'';const beforeProcs=PROCESSES.filter(p=>(l.processes||[]).includes(p));const afterProcs=PROCESSES.filter(p=>nextProcesses.includes(p));const afterCustomer=$('editCustomer').value.trim();const afterJob=$('editJob').value.trim();const afterDest=$('editDestination').value.trim();const afterDeliv=$('editDeliveryMethod').value;const afterCut=$('editCutMethod').value;const afterNote=$('editNote').value;const fmtVal=v=>(v===''||v===null||v===undefined)?'（空）':String(v);const fmtArr=a=>a.length?a.join('、'):'（なし）';const fmtProc=a=>a.length?a.map(p=>p==='キリ'?'キリ穴':p).join('、'):'なし（全外注）';const changes=[];if(afterDue!==beforeDue)changes.push({field:'dueStart',label:'納期（開始日）',before:fmtVal(beforeDue),after:fmtVal(afterDue)});if(afterDueEnd!==beforeDueEnd)changes.push({field:'dueEnd',label:'納期（終了日）',before:fmtVal(beforeDueEnd),after:fmtVal(afterDueEnd)});if(afterCustomer!==beforeCustomer)changes.push({field:'customer',label:'需要家',before:fmtVal(beforeCustomer),after:fmtVal(afterCustomer)});if(afterJob!==beforeJob)changes.push({field:'job',label:'工事名',before:fmtVal(beforeJob),after:fmtVal(afterJob)});if(afterDest!==beforeDest)changes.push({field:'destination',label:'納入先',before:fmtVal(beforeDest),after:fmtVal(afterDest)});if(afterDeliv!==beforeDeliv)changes.push({field:'deliveryMethod',label:'配送方法',before:beforeDeliv||'未指定',after:afterDeliv||'未指定'});if(afterCut!==beforeCut)changes.push({field:'cutMethod',label:'切断方法',before:beforeCut||'未指定',after:afterCut||'未指定'});if(beforeDias.join(',')!==diameters.join(','))changes.push({field:'holeDiameters',label:'穴径（mm）',before:fmtArr(beforeDias),after:fmtArr(diameters)});if(holeCount!==beforeHoleCount)changes.push({field:'holeCount',label:'合計穴数',before:String(beforeHoleCount),after:String(holeCount)});if(afterNote!==beforeNote)changes.push({field:'deliveryNote',label:'備考',before:fmtVal(beforeNote),after:fmtVal(afterNote)});if(beforeProcs.join(',')!==afterProcs.join(','))changes.push({field:'processes',label:'必要工程',before:fmtProc(beforeProcs),after:fmtProc(afterProcs)});if(!changes.length){closeEditList();return;}const previousProcesses=l.processes||[];const removed=previousProcesses.filter(p=>!nextProcesses.includes(p));const added=nextProcesses.filter(p=>!previousProcesses.includes(p));l.due=afterDue;l.dueStart=afterDue;l.dueEnd=afterDueEnd;l.customer=afterCustomer;l.job=afterJob;l.destination=afterDest;l.deliveryMethod=afterDeliv;l.cutMethod=afterCut;l.holeDiameters=diameters;l.holeCount=holeCount;l.processes=nextProcesses;l.fullyOutsourced=nextProcesses.length===0; l.processStatus=l.processStatus||{};l.processDates=l.processDates||{};removed.forEach(p=>{delete l.processStatus[p];delete l.processDates[p];if(l.processCompleted)delete l.processCompleted[p];if(l.processDoneDates)delete l.processDoneDates[p];if(l.processStarted)delete l.processStarted[p];if(l.processNotes)delete l.processNotes[p]});added.forEach(p=>{l.processStatus[p]='pending';l.processDates[p]=''});if(afterNote!==beforeNote)l.deliveryNote=afterNote;save();recordListEditLog(l,changes);closeEditList();}
+function saveEditList(){const l=lists.find(x=>String(x.serial)===String(editingListSerial));if(!l)return;const afterDue=$('editDue').value,afterDueEnd=$('editDueEnd').value||afterDue;if(!afterDue){$('editListMsg').textContent='納期を入力してください。';return}if(afterDueEnd<afterDue){$('editListMsg').textContent='納期の終了日は開始日以降にしてください。';return}const raw=$('editHoleDiameters').value.normalize('NFKC').replace(/[、，]/g,',');const diameters=[...new Set(raw.split(/[;,\s]+/).map(x=>x.trim()).filter(Boolean))];if(diameters.some(x=>!/^[0-9]+(?:\.[0-9]+)?$/.test(x))){$('editListMsg').textContent='穴径は数字で入力してください。例：10, 14, 18';return}const hc=$('editHoleCount').value;const holeCount=hc===''?0:Number(hc);if(!Number.isInteger(holeCount)||holeCount<0){$('editListMsg').textContent='合計穴数は0以上の整数で入力してください。';return}const nextProcesses=[...document.querySelectorAll('#editProcessChoices input[name="editProcess"]:checked')].map(x=>x.value);const beforeDue=dueStart(l)||'';const beforeDueEnd=dueEnd(l)||dueStart(l)||'';const beforeCustomer=String(l.customer||'').trim();const beforeJob=String(l.job||'').trim();const beforeDest=String(l.destination||'').trim();const beforeDeliv=String(l.deliveryMethod||'');const beforeCut=String(l.cutMethod||'');const beforeDias=[...new Set((l.holeDiameters||[]).map(x=>String(x).trim()).filter(Boolean))];const beforeHoleCount=Number(l.holeCount??0);const beforeNote=l.deliveryNote!==undefined?String(l.deliveryNote):'';const beforeProcs=PROCESSES.filter(p=>(l.processes||[]).includes(p));const afterProcs=PROCESSES.filter(p=>nextProcesses.includes(p));const afterCustomer=$('editCustomer').value.trim();const afterJob=$('editJob').value.trim();const afterDest=$('editDestination').value.trim();const afterDeliv=$('editDeliveryMethod').value;const afterCut=$('editCutMethod').value;const afterNote=$('editNote').value;const fmtVal=v=>(v===''||v===null||v===undefined)?'（空）':String(v);const fmtArr=a=>a.length?a.join('、'):'（なし）';const fmtProc=a=>a.length?a.map(p=>p==='キリ'?'キリ穴':p).join('、'):'なし（全外注）';const changes=[];if(afterDue!==beforeDue)changes.push({field:'dueStart',label:'納期（開始日）',before:fmtVal(beforeDue),after:fmtVal(afterDue)});if(afterDueEnd!==beforeDueEnd)changes.push({field:'dueEnd',label:'納期（終了日）',before:fmtVal(beforeDueEnd),after:fmtVal(afterDueEnd)});if(afterCustomer!==beforeCustomer)changes.push({field:'customer',label:'需要家',before:fmtVal(beforeCustomer),after:fmtVal(afterCustomer)});if(afterJob!==beforeJob)changes.push({field:'job',label:'工事名',before:fmtVal(beforeJob),after:fmtVal(afterJob)});if(afterDest!==beforeDest)changes.push({field:'destination',label:'納入先',before:fmtVal(beforeDest),after:fmtVal(afterDest)});if(afterDeliv!==beforeDeliv)changes.push({field:'deliveryMethod',label:'配送方法',before:beforeDeliv||'未指定',after:afterDeliv||'未指定'});if(afterCut!==beforeCut)changes.push({field:'cutMethod',label:'切断方法',before:beforeCut||'未指定',after:afterCut||'未指定'});if(beforeDias.join(',')!==diameters.join(','))changes.push({field:'holeDiameters',label:'穴径（mm）',before:fmtArr(beforeDias),after:fmtArr(diameters)});if(holeCount!==beforeHoleCount)changes.push({field:'holeCount',label:'合計穴数',before:String(beforeHoleCount),after:String(holeCount)});if(afterNote!==beforeNote)changes.push({field:'deliveryNote',label:'備考',before:fmtVal(beforeNote),after:fmtVal(afterNote)});if(beforeProcs.join(',')!==afterProcs.join(','))changes.push({field:'processes',label:'必要工程',before:fmtProc(beforeProcs),after:fmtProc(afterProcs)});if(!changes.length){closeEditList();return;}const holesChanged=(beforeDias.join(',')!==diameters.join(',')||holeCount!==beforeHoleCount);const previousProcesses=l.processes||[];const removed=previousProcesses.filter(p=>!nextProcesses.includes(p));const added=nextProcesses.filter(p=>!previousProcesses.includes(p));l.due=afterDue;l.dueStart=afterDue;l.dueEnd=afterDueEnd;l.customer=afterCustomer;l.job=afterJob;l.destination=afterDest;l.deliveryMethod=afterDeliv;l.cutMethod=afterCut;l.holeDiameters=diameters;l.holeCount=holeCount;if(holesChanged){(l.rows||[]).forEach(r=>{if(r&&r.holes)delete r.holes;});}l.processes=nextProcesses;l.fullyOutsourced=nextProcesses.length===0; l.processStatus=l.processStatus||{};l.processDates=l.processDates||{};removed.forEach(p=>{delete l.processStatus[p];delete l.processDates[p];if(l.processCompleted)delete l.processCompleted[p];if(l.processDoneDates)delete l.processDoneDates[p];if(l.processStarted)delete l.processStarted[p];if(l.processNotes)delete l.processNotes[p]});added.forEach(p=>{l.processStatus[p]='pending';l.processDates[p]=''});if(afterNote!==beforeNote)l.deliveryNote=afterNote;save();recordListEditLog(l,changes);closeEditList();}
 window.openEditList=openEditList;window.closeEditList=closeEditList;window.saveEditList=saveEditList;
 function prodFilteredLists(){const norm=v=>String(v??"").normalize("NFKC").toLowerCase();const words=norm($("prodKeyword")?.value||"").split(/\s+/).filter(Boolean);const start=$("prodDueStart")?.value||"",end=$("prodDueEnd")?.value||"",noDate=!!$("prodNoDate")?.checked;return activeLists().filter(l=>(l.processes||[]).length>0).filter(l=>{if(noDate&&!(l.processes||[]).some(p=>!l.processDates?.[p]))return false;if((start||end)&&!overlapsDue(l,start,end))return false;if(!words.length)return true;const hay=norm(`${l.serial} ${l.job} ${l.customer||""} ${l.destination} ${l.deliveryNote||""} ${cutLabel(l)} ${(l.processes||[]).join(" ")} ${dueLabel(l)} ${dueStart(l)} ${dueEnd(l)}`);return words.every(w=>hay.includes(w))}).sort((a,b)=>String(dueStart(a)||"9999-99-99").localeCompare(String(dueStart(b)||"9999-99-99"))||String(dueEnd(a)||"9999-99-99").localeCompare(String(dueEnd(b)||"9999-99-99"))||String(a.serial||"").localeCompare(String(b.serial||""),undefined,{numeric:true}))}
 ["prodKeyword","prodDueStart","prodDueEnd"].forEach(id=>$(id).addEventListener("input",()=>renderProd()));$("prodNoDate").addEventListener("change",()=>renderProd());$("prodClearBtn").addEventListener("click",()=>{$("prodKeyword").value="";$("prodDueStart").value="";$("prodDueEnd").value="";$("prodNoDate").checked=false;renderProd()});
@@ -1233,10 +1233,165 @@ try{const m=JSON.parse(localStorage.getItem(META_KEY)||"{}");["metaDue","metaDue
 $("metaMultiDue").addEventListener("change",()=>{$("metaDueEndWrap").style.display=$("metaMultiDue").checked?"block":"none";saveImportDefaults()});if($("metaMultiDue").checked)$("metaDueEndWrap").style.display="block";document.querySelectorAll('input[name="metaProcess"]').forEach(x=>x.addEventListener("change",saveImportDefaults));
 let pendingCsvFiles=[];
 async function decodeCsvFile(f){const buf=await f.arrayBuffer();try{return new TextDecoder("utf-8",{fatal:true}).decode(buf)}catch(err){return new TextDecoder("shift-jis").decode(buf)}}
-function renderHoleEntryForms(){const panel=$("holeEntryPanel"),area=$("holeEntryArea");if(!panel||!area)return;panel.style.display=pendingCsvFiles.length?"block":"none";area.innerHTML=pendingCsvFiles.map((item,i)=>`<div class="panel" style="margin:10px 0;padding:12px"><b>${esc(item.file.name)}</b><div class="help">部材 ${item.rows.length}行</div><div class="row" style="gap:8px"><div class="field"><label>穴径（mm）</label><input type="text" value="${esc(item.holeDiameters||"")}" placeholder="例：10, 14, 18" oninput="setHoleMeta(${i},'holeDiameters',this)"></div><div class="field"><label>合計穴数</label><input type="number" min="0" step="1" value="${esc(item.holeCount??"")}" placeholder="例：63" oninput="setHoleMeta(${i},'holeCount',this.value)"></div></div></div>`).join("")}
-window.setHoleMeta=(i,key,input)=>{const item=pendingCsvFiles[i];if(!item)return;let value=input&&typeof input==='object'?input.value:String(input??'');if(key==='holeDiameters'){value=value.normalize('NFKC').replace(/[、]/g,',');if(input&&typeof input==='object')input.value=value;}item[key]=value};
+function normalizeHolePartKey(v){return String(v??"").normalize("NFKC").replace(/\u3000/g," ").trim()}
+function buildListPartQtyMap(rawRows){
+ const map=new Map();
+ for(const r of rawRows||[]){
+  if(!Array.isArray(r)||r.length<6)continue;
+  const key=normalizeHolePartKey(r[1]);
+  if(!key||map.has(key))continue;
+  const qs=String(r[2]??"").normalize("NFKC").trim();
+  let qty=1;
+  if(qs!==""&&/^[-+]?\d+(?:\.\d+)?$/.test(qs)){
+   qty=Math.trunc(Number(qs));
+  }else if(qs!==""){
+   const m=qs.match(/^[-+]?\d+/);
+   if(m)qty=Math.trunc(Number(m[0]));
+  }
+  map.set(key,qty);
+ }
+ return map;
+}
+function computeHoleSummaryFromCsv(listRawRows,holeCsvText){
+ const partQtyMap=buildListPartQtyMap(listRawRows);
+ const holeRawRows=parseCSVRaw(holeCsvText);
+ const matchedParts=new Map();
+ const diameters=new Set();
+ const partDiaHoles={};
+ let totalHoleCount=0;
+ let matchedRows=0;
+ for(const r of holeRawRows){
+  if(!Array.isArray(r)||r.length<12)continue;
+  const key=normalizeHolePartKey(r[0]);
+  if(!key||!partQtyMap.has(key))continue;
+  const holeData=String(r[11]??"").trim();
+  if(!holeData)continue;
+  const qty=partQtyMap.get(key);
+  let rowHasHole=false;
+  for(const rawBlock of holeData.split("[")){
+   const block=rawBlock.trim();
+   if(!block)continue;
+   const parts=block.split(/[･・]/);
+   if(parts.length<3)continue;
+   const holeSize=String(parts[2]??"").normalize("NFKC").replace(/[φΦ]/g,"").trim();
+   if(!holeSize)continue;
+   diameters.add(holeSize);
+   totalHoleCount+=qty;
+   const pMap=partDiaHoles[key]=partDiaHoles[key]||{};
+   pMap[holeSize]=(pMap[holeSize]||0)+qty;
+   rowHasHole=true;
+  }
+  if(rowHasHole){
+   matchedRows++;
+   if(!matchedParts.has(key))matchedParts.set(key,qty);
+  }
+ }
+ const sortedDiameters=[...diameters].sort((a,b)=>{
+  const na=Number(a),nb=Number(b);
+  if(Number.isFinite(na)&&Number.isFinite(nb)&&na!==nb)return na-nb;
+  return a.localeCompare(b,"ja",{numeric:true});
+ });
+ let totalSheetCount=0;
+ matchedParts.forEach(q=>{totalSheetCount+=q;});
+ return {
+  holeDiameters:sortedDiameters,
+  holeCount:totalHoleCount,
+  partDiaHoles,
+  matchedPartCount:matchedParts.size,
+  matchedRows,
+  totalSheetCount
+ };
+}
+function holeCsvStatusHtml(item){
+ if(!item||!item.holeStatusMsg)return "";
+ const bg=item.holeStatusOk?"#f0fdf4":"#fef2f2";
+ const bd=item.holeStatusOk?"#86efac":"#fecaca";
+ const fg=item.holeStatusOk?"#166534":"#b91c1c";
+ return `<div style="margin-top:6px;padding:6px 9px;border-radius:6px;background:${bg};border:1px solid ${bd};color:${fg};font-size:12px;font-weight:600">${esc(item.holeStatusMsg)}</div>`;
+}
+function renderHoleEntryForms(){
+ const panel=$("holeEntryPanel"),area=$("holeEntryArea");
+ if(!panel||!area)return;
+ panel.style.display=pendingCsvFiles.length?"block":"none";
+ area.innerHTML=pendingCsvFiles.map((item,i)=>`<div class="panel" style="margin:10px 0;padding:12px"><b>${esc(item.file.name)}</b><div class="help">部材 ${item.rows.length}行</div><div class="field" style="margin:8px 0 6px"><label>穴情報CSV（このリスト用・任意）</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="holeCsvInput_${i}" type="file" accept=".csv,text/csv" style="flex:1 1 220px" onchange="loadHoleCsvForList(${i},this)"><button class="btn small secondary" type="button" onclick="clearHoleCsvForList(${i})">穴情報をクリア</button></div>${item.holeCsvName?`<div class="help" style="margin-top:4px">読込中：${esc(item.holeCsvName)}</div>`:""}<div id="holeCsvStatus_${i}">${holeCsvStatusHtml(item)}</div></div><div class="row" style="gap:8px"><div class="field"><label>穴径（mm）</label><input id="holeDiametersInput_${i}" type="text" value="${esc(item.holeDiameters||"")}" placeholder="例：10, 14, 18" oninput="setHoleMeta(${i},'holeDiameters',this)"></div><div class="field"><label>合計穴数</label><input id="holeCountInput_${i}" type="number" min="0" step="1" value="${esc(item.holeCount??"")}" placeholder="例：63" oninput="setHoleMeta(${i},'holeCount',this.value)"></div></div></div>`).join("");
+}
+function showHoleNotFoundModal(listFileName,holeFileName,hasMatchedPart){
+ document.getElementById("holeNotFoundModal")?.remove();
+ const m=document.createElement("div");m.id="holeNotFoundModal";m.className="done-modal-back";
+ const detail=hasMatchedPart
+  ? `リストCSV「${listFileName}」と一致する部品名のL列に有効な穴情報が見つかりませんでした。`
+  : `リストCSV「${listFileName}」と穴情報CSV「${holeFileName}」で同じ部品名（部材番号）が見つかりませんでした。`;
+ m.innerHTML=`<div class="done-modal-card" role="dialog" aria-modal="true" style="width:min(92vw,420px)"><h3 style="color:#b91c1c;margin-bottom:8px">穴情報が見つかりませんでした。</h3><p style="margin:0 0 10px;font-size:13px;font-weight:700;color:#0f172a">${esc(detail)}</p><ul style="margin:0 0 12px;padding-left:18px;font-size:12px;color:#475569;line-height:1.6"><li>リストCSVと穴情報CSVの組み合わせが正しいか確認してください</li><li>部品名（リストCSVのB列・穴情報CSVのA列）が一致しているか確認してください</li></ul><div class="done-modal-btns" style="margin-top:10px"><button class="btn" id="holeNotFoundOkBtn" type="button">OK</button></div></div>`;
+ document.body.appendChild(m);
+ const close=()=>m.remove();
+ document.getElementById("holeNotFoundOkBtn").onclick=close;
+ m.addEventListener("click",e=>{if(e.target===m)close();});
+ m.addEventListener("keydown",e=>{if(e.key==="Escape"||e.key==="Enter")close();});
+ document.getElementById("holeNotFoundOkBtn").focus();
+}
+window.loadHoleCsvForList=async(i,input)=>{
+ const item=pendingCsvFiles[i];
+ const file=input&&input.files&&input.files[0];
+ if(!item||!file)return;
+ try{
+  const holeText=await decodeCsvFile(file);
+  const res=computeHoleSummaryFromCsv(item.rawRows,holeText);
+  if(!res.matchedPartCount||res.holeCount<=0){
+   item.holeCsvName="";
+   item.holeDiameters="";
+   item.holeCount="";
+   item.holeRowMap=null;
+   item.holeFromCsv=false;
+   item.holeCleared=false;
+   item.holeManuallyEdited=false;
+   item.holeStatusOk=false;
+   item.holeStatusMsg=res.matchedPartCount
+    ? `「${file.name}」のL列から有効な穴情報が見つかりませんでした`
+    : `「${file.name}」とリストCSVで同じ部品名が見つかりませんでした`;
+   if(input)input.value="";
+   const dEl=$(`holeDiametersInput_${i}`);if(dEl)dEl.value="";
+   const cEl=$(`holeCountInput_${i}`);if(cEl)cEl.value="";
+   const stEl=$(`holeCsvStatus_${i}`);if(stEl)stEl.innerHTML=holeCsvStatusHtml(item);
+   showHoleNotFoundModal(item.file?.name||"",file.name,res.matchedPartCount>0);
+   return;
+  }
+  item.holeCsvName=file.name;
+  item.holeDiameters=res.holeDiameters.join(", ");
+  item.holeCount=String(res.holeCount);
+  item.holeRowMap=res.partDiaHoles;
+  item.holeFromCsv=true;
+  item.holeCleared=false;
+  item.holeManuallyEdited=false;
+  item.holeStatusOk=true;
+  item.holeStatusMsg=`「${file.name}」読込完了：一致 ${res.matchedPartCount}部品（${res.totalSheetCount}枚） ／ 穴径 ${item.holeDiameters} ／ 合計 ${res.holeCount}穴`;
+  const dEl=$(`holeDiametersInput_${i}`);if(dEl)dEl.value=item.holeDiameters;
+  const cEl=$(`holeCountInput_${i}`);if(cEl)cEl.value=item.holeCount;
+  const stEl=$(`holeCsvStatus_${i}`);if(stEl)stEl.innerHTML=holeCsvStatusHtml(item);
+ }catch(err){
+  item.holeStatusOk=false;
+  item.holeStatusMsg=`穴情報CSVの読み込みに失敗しました：${err&&err.message?err.message:err}`;
+  const stEl=$(`holeCsvStatus_${i}`);if(stEl)stEl.innerHTML=holeCsvStatusHtml(item);
+ }
+};
+window.clearHoleCsvForList=i=>{
+ const item=pendingCsvFiles[i];if(!item)return;
+ item.holeCsvName="";
+ item.holeDiameters="";
+ item.holeCount="";
+ item.holeRowMap=null;
+ item.holeFromCsv=false;
+ item.holeCleared=true;
+ item.holeManuallyEdited=false;
+ item.holeStatusOk=false;
+ item.holeStatusMsg="";
+ const fEl=$(`holeCsvInput_${i}`);if(fEl)fEl.value="";
+ const dEl=$(`holeDiametersInput_${i}`);if(dEl)dEl.value="";
+ const cEl=$(`holeCountInput_${i}`);if(cEl)cEl.value="";
+ const stEl=$(`holeCsvStatus_${i}`);if(stEl)stEl.innerHTML="";
+};
+window.setHoleMeta=(i,key,input)=>{const item=pendingCsvFiles[i];if(!item)return;let value=input&&typeof input==='object'?input.value:String(input??'');if(key==='holeDiameters'){value=value.normalize('NFKC').replace(/[、]/g,',');if(input&&typeof input==='object')input.value=value;}item[key]=value;item.holeManuallyEdited=true;item.holeFromCsv=false;item.holeRowMap=null;item.holeCleared=false;};
 function normalizedHoleData(item){const normalized=String(item.holeDiameters||"").normalize('NFKC').replace(/[、]/g,',');const holeDiameters=[...new Set(normalized.split(/[,\s]+/).map(x=>x.trim()).filter(Boolean))];const raw=Number(item.holeCount);const holeCount=Number.isFinite(raw)&&raw>0?Math.floor(raw):0;return {holeCount,holeDiameters}};
-$("csvFile").addEventListener("change",async e=>{pendingCsvFiles=[];for(const f of [...e.target.files]){try{const text=await decodeCsvFile(f);const rows=parseCsvObjects(text);pendingCsvFiles.push({file:f,text,rows,holeDiameters:"",holeCount:""});}catch(err){}}const count=pendingCsvFiles.reduce((a,x)=>a+x.rows.length,0);renderHoleEntryForms();$("registerMsg").textContent=`選択：${pendingCsvFiles.length}ファイル、部材 ${count}行。各リストの穴径と合計穴数を入力してから反映してください。`;});
+$("csvFile").addEventListener("change",async e=>{pendingCsvFiles=[];for(const f of [...e.target.files]){try{const text=await decodeCsvFile(f);const rawRows=parseCSVRaw(text);const rows=parseCsvObjects(text);pendingCsvFiles.push({file:f,text,rawRows,rows,holeDiameters:"",holeCount:"",holeCsvName:"",holeRowMap:null,holeFromCsv:false,holeCleared:false,holeManuallyEdited:false,holeStatusOk:false,holeStatusMsg:""});}catch(err){}}const count=pendingCsvFiles.reduce((a,x)=>a+x.rows.length,0);renderHoleEntryForms();$("registerMsg").textContent=`選択：${pendingCsvFiles.length}ファイル、部材 ${count}行。各リストの穴情報CSVを選ぶか穴径・合計穴数を入力してから反映してください。`;});
 function confirmCsvOverwrite(duplicates,newCount){
  return new Promise(resolve=>{
   document.getElementById("csvOverwriteModal")?.remove();
@@ -1284,9 +1439,10 @@ $("importCsvBtn").onclick=async()=>{
     const sourceFile=item.file.name.replace(/\.csv$/i,"");
     // Keep filename as a stable identifier so repeated imports update the same list.
     let existing=lists.find(l=>l.sourceFile===item.file.name); let serialVal=existing?existing.serial:(await serialAsync(processesRaw));
-    if(existing){existing.due=due||existing.due;existing.dueStart=due||existing.dueStart||existing.due;existing.dueEnd=dueEnd||existing.dueEnd||existing.dueStart;existing.deliveryMethod=deliveryMethod||existing.deliveryMethod||"";existing.job=job||existing.job;existing.customer=customer||existing.customer;existing.destination=destination||existing.destination;if(note)existing.deliveryNote=note;existing.fullyOutsourced=isFullyOutsourced;existing.cutMethod=selectedCutMethod||(isFullyOutsourced?"外注":existing.cutMethod||"");const holes=normalizedHoleData(item);if(holes.holeDiameters.length)existing.holeDiameters=holes.holeDiameters;if(holes.holeCount>0)existing.holeCount=holes.holeCount;const oldRows=existing.rows||[];rows.forEach((r,i)=>{r._rowId=`${existing.serial}::${r.partNo||r.name||"row"}::${i}`;const old=oldRows.find(o=>o._rowId===r._rowId)||(oldRows[i]&&oldRows[i].partNo===r.partNo&&oldRows[i].name===r.name?oldRows[i]:null);r.notes=old?.notes||{};if(!r.processType)r.processType=old?.processType||"";});existing.rows=rows;existing.sourceFile=item.file.name;existing.processes=processesRaw;existing.processStatus=existing.processStatus||{};existing.processes.forEach(p=>{if(!existing.processStatus[p])existing.processStatus[p]="pending"});updated++;importedSerials.push({serial:existing.serial,name:item.file.name,mode:"更新"});
+    if(existing){existing.due=due||existing.due;existing.dueStart=due||existing.dueStart||existing.due;existing.dueEnd=dueEnd||existing.dueEnd||existing.dueStart;existing.deliveryMethod=deliveryMethod||existing.deliveryMethod||"";existing.job=job||existing.job;existing.customer=customer||existing.customer;existing.destination=destination||existing.destination;if(note)existing.deliveryNote=note;existing.fullyOutsourced=isFullyOutsourced;existing.cutMethod=selectedCutMethod||(isFullyOutsourced?"外注":existing.cutMethod||"");const holes=normalizedHoleData(item);if(item.holeCleared){existing.holeDiameters=[];existing.holeCount=0;}else{if(holes.holeDiameters.length||item.holeManuallyEdited)existing.holeDiameters=holes.holeDiameters;if(holes.holeCount>0||item.holeManuallyEdited)existing.holeCount=holes.holeCount;}const oldRows=existing.rows||[];const usedHoleKeys=new Set();rows.forEach((r,i)=>{r._rowId=`${existing.serial}::${r.partNo||r.name||"row"}::${i}`;const old=oldRows.find(o=>o._rowId===r._rowId)||(oldRows[i]&&oldRows[i].partNo===r.partNo&&oldRows[i].name===r.name?oldRows[i]:null);r.notes=old?.notes||{};if(!r.processType)r.processType=old?.processType||"";if(item.holeFromCsv&&item.holeRowMap){const nk=normalizeHolePartKey(r.name);if(nk&&!usedHoleKeys.has(nk)&&item.holeRowMap[nk]){r.holes={...item.holeRowMap[nk]};usedHoleKeys.add(nk);}}else if(!item.holeCleared&&!item.holeManuallyEdited&&old?.holes&&typeof old.holes==="object"){r.holes={...old.holes};}});existing.rows=rows;existing.sourceFile=item.file.name;existing.processes=processesRaw;existing.processStatus=existing.processStatus||{};existing.processes.forEach(p=>{if(!existing.processStatus[p])existing.processStatus[p]="pending"});updated++;importedSerials.push({serial:existing.serial,name:item.file.name,mode:"更新"});
     }else{
-      rows.forEach((r,i)=>{r._rowId=`${serialVal}::${r.partNo||r.name||"row"}::${i}`;r.notes={};});
+      const usedHoleKeys=new Set();
+      rows.forEach((r,i)=>{r._rowId=`${serialVal}::${r.partNo||r.name||"row"}::${i}`;r.notes={};if(item.holeFromCsv&&item.holeRowMap){const nk=normalizeHolePartKey(r.name);if(nk&&!usedHoleKeys.has(nk)&&item.holeRowMap[nk]){r.holes={...item.holeRowMap[nk]};usedHoleKeys.add(nk);}}});
       const holes=normalizedHoleData(item);const l={serial:serialVal,sourceFile:item.file.name,due,dueStart:due,dueEnd:dueEnd||due,deliveryMethod,cutMethod:selectedCutMethod||(isFullyOutsourced?"外注":""),fullyOutsourced:isFullyOutsourced,job,customer,destination,processes:processesRaw,rows,processOrder:{},holeCount:holes.holeCount,holeDiameters:holes.holeDiameters,processStatus:{},processDates:{},piles:null,pileItems:[],loads:[],delivered:false,createdAt:new Date().toISOString()};l.processes.forEach(p=>l.processStatus[p]="pending");if(note)l.deliveryNote=note;lists.push(l);added++;importedSerials.push({serial:serialVal,name:item.file.name,mode:"新規"});
     }
   }
@@ -2034,8 +2190,20 @@ function syncReportRange(force=false){
  if(!arr.length)return;
  window.Sync.ensureReportRange(arr[0],arr[arr.length-1],force);
 }
-function addMatsToBucket(b,l){
+function fmtHoleDia(d){
+ const s=String(d??"").trim();
+ if(!s)return "未設定";
+ return /^[0-9]+(?:\.[0-9]+)?$/.test(s)?`φ${s}`:s;
+}
+function compareHoleDia(a,b){
+ const sa=String(a??"").trim(),sb=String(b??"").trim();
+ const na=Number(sa),nb=Number(sb);
+ if(Number.isFinite(na)&&Number.isFinite(nb)&&na!==nb)return na-nb;
+ return sa.localeCompare(sb,"ja",{numeric:true});
+}
+function addMatsToBucket(b,l,proc){
  b.cnt+=1;
+ let listHasRowHoles=false;
  (l.rows||[]).forEach(r=>{
   const q=num(r.qty),w=r.angleWeight!=null?q*num(r.angleWeight):num(r.weight);
   const mat=String(r.material||"").trim()||"材質未設定";
@@ -2043,7 +2211,29 @@ function addMatsToBucket(b,l){
   const k=mat+"\u0001"+(t===null?"":String(t));
   const o=b.mats[k]=b.mats[k]||{mat,t,qty:0,w:0};
   o.qty+=q;o.w+=w;
+  if(proc==="キリ"&&r.holes&&typeof r.holes==="object"){
+   let rowHoleSum=0;
+   Object.entries(r.holes).forEach(([rawDia,rawCnt])=>{
+    const dia=String(rawDia??"").normalize("NFKC").replace(/[φΦ]/g,"").trim();
+    const hc=num(rawCnt);
+    if(!dia||!(hc>0))return;
+    const dObj=b.holeDias[dia]=b.holeDias[dia]||{dia,holes:0,qty:0,w:0};
+    dObj.holes+=hc;
+    dObj.qty+=q;
+    dObj.w+=w;
+    rowHoleSum+=hc;
+   });
+   if(rowHoleSum>0){
+    listHasRowHoles=true;
+    b.holeTotal.holes+=rowHoleSum;
+    b.holeTotal.qty+=q;
+    b.holeTotal.w+=w;
+   }
+  }
  });
+ if(proc==="キリ"&&!listHasRowHoles&&num(l.holeCount)>0){
+  b.holeUntracked=(b.holeUntracked||0)+num(l.holeCount);
+ }
 }
 function mergeSummaryEntryToBucket(b,e){
  b.cnt+=num(e.cnt);
@@ -2051,22 +2241,51 @@ function mergeSummaryEntryToBucket(b,e){
   const o=b.mats[k]=b.mats[k]||{mat:m.mat||"材質未設定",t:(m.t===undefined||m.t==="")?null:m.t,qty:0,w:0};
   o.qty+=num(m.qty);o.w+=num(m.w);
  });
+ if(e.holeDias&&typeof e.holeDias==="object"){
+  Object.entries(e.holeDias).forEach(([rawDia,hd])=>{
+   const dia=String((hd&&hd.dia)||rawDia||"").normalize("NFKC").replace(/[φΦ]/g,"").trim();
+   if(!dia||!hd)return;
+   const o=b.holeDias[dia]=b.holeDias[dia]||{dia,holes:0,qty:0,w:0};
+   o.holes+=num(hd.holes);o.qty+=num(hd.qty);o.w+=num(hd.w);
+  });
+ }
+ if(e.holeTotal&&typeof e.holeTotal==="object"){
+  b.holeTotal.holes+=num(e.holeTotal.holes);
+  b.holeTotal.qty+=num(e.holeTotal.qty);
+  b.holeTotal.w+=num(e.holeTotal.w);
+ }
+ if(num(e.holeUntracked)>0){
+  b.holeUntracked=(b.holeUntracked||0)+num(e.holeUntracked);
+ }
 }
-function reportBucketTable(title,b,totalLabel){
+function reportBucketTable(title,b,totalLabel,proc=""){
  const rows=Object.values(b.mats).sort((a,b2)=>a.mat.localeCompare(b2.mat,"ja")||((a.t===null||a.t===""?1e9:Number(a.t))-(b2.t===null||b2.t===""?1e9:Number(b2.t))));
  const q=rows.reduce((a,r)=>a+r.qty,0),w=rows.reduce((a,r)=>a+r.w,0);
- return {q,w,rows,html:`<h3 class="rep-title">${esc(title)}<span class="help" style="margin-left:8px">${b.cnt}件</span></h3>${table(["材質","板厚","枚数","重量"],[...rows.map(r=>`<tr><td>${esc(r.mat)}</td><td>${r.t===null||r.t===""?"板厚未設定":esc(r.t)+"mm"}</td><td>${fmt(r.qty)}枚</td><td>${fmt(Math.round(r.w*10)/10)} kg</td></tr>`),`<tr style="background:#f1f5f9"><td colspan="2"><b>${esc(totalLabel||title+" 合計")}</b></td><td><b>${fmt(q)}枚</b></td><td><b>${fmt(Math.round(w*10)/10)} kg</b></td></tr>`])}`};
+ const mainHtml=`<h3 class="rep-title">${esc(title)}<span class="help" style="margin-left:8px">${b.cnt}件</span></h3>${table(["材質","板厚","枚数","重量"],[...rows.map(r=>`<tr><td>${esc(r.mat)}</td><td>${r.t===null||r.t===""?"板厚未設定":esc(r.t)+"mm"}</td><td>${fmt(r.qty)}枚</td><td>${fmt(Math.round(r.w*10)/10)} kg</td></tr>`),`<tr style="background:#f1f5f9"><td colspan="2"><b>${esc(totalLabel||title+" 合計")}</b></td><td><b>${fmt(q)}枚</b></td><td><b>${fmt(Math.round(w*10)/10)} kg</b></td></tr>`])}`;
+ const holeRows=proc==="キリ"?Object.values(b.holeDias||{}).filter(x=>x.holes>0).sort((a,b2)=>compareHoleDia(a.dia,b2.dia)):[];
+ const holeTotal=proc==="キリ"?(b.holeTotal||{holes:0,qty:0,w:0}):{holes:0,qty:0,w:0};
+ const holeUntracked=proc==="キリ"?num(b.holeUntracked):0;
+ let holeHtml="";
+ if(proc==="キリ"&&(holeRows.length||holeUntracked>0)){
+  if(holeRows.length){
+   holeHtml+=`<h4 style="margin:10px 0 4px;font-size:13px;color:#1e3a8a">キリ穴 穴径別内訳</h4>${table(["穴径","穴数","枚数","重量"],[...holeRows.map(r=>`<tr><td>${esc(fmtHoleDia(r.dia))}</td><td>${fmt(r.holes)}穴</td><td>${fmt(r.qty)}枚</td><td>${fmt(Math.round(r.w*10)/10)} kg</td></tr>`),`<tr style="background:#f1f5f9"><td><b>合計（枚数・重量は重複除く）</b></td><td><b>${fmt(holeTotal.holes)}穴</b></td><td><b>${fmt(holeTotal.qty)}枚</b></td><td><b>${fmt(Math.round(holeTotal.w*10)/10)} kg</b></td></tr>`])}<div class="help" style="margin-top:4px;font-size:11px">※ 1部品に複数の穴径がある場合は各穴径にその部品の枚数・重量を計上し、合計行では重複を除いた枚数・重量を表示しています。</div>`;
+  }
+  if(holeUntracked>0){
+   holeHtml+=`<div class="help" style="margin-top:4px;font-size:11px">※ 穴情報CSV未取込の手入力・旧データ（${fmt(holeUntracked)}穴分）は穴径別内訳に含まれません。</div>`;
+  }
+ }
+ return {q,w,rows,holeRows,holeTotal,holeUntracked,html:mainHtml+holeHtml};
 }
 function collectReportDaySections(date){
  const by={};
- const ensureB=(p,sub)=>{by[p]=by[p]||{};return by[p][sub]=by[p][sub]||{cnt:0,mats:{}};};
+ const ensureB=(p,sub)=>{by[p]=by[p]||{};return by[p][sub]=by[p][sub]||{cnt:0,mats:{},holeDias:{},holeTotal:{holes:0,qty:0,w:0},holeUntracked:0};};
  reportAllLists().forEach(l=>{
   const seen=new Set();
   (l.processes||[]).map(normalizeProcessName).forEach(p=>{
    if(seen.has(p))return;seen.add(p);
    if(p==="バンドソー"||l.processStatus?.[p]!=="done"||doneDateOf(l,p)!==date)return;
    const sub=p==="切断"?cutLabel(l):"";
-   addMatsToBucket(ensureB(p,sub),l);
+   addMatsToBucket(ensureB(p,sub),l,p);
   });
  });
  const mKey=String(date||"").slice(0,7);
@@ -2086,14 +2305,14 @@ function collectReportDaySections(date){
    const subs=Object.keys(by[p]).sort((a,b)=>(a==="未指定")-(b==="未指定")||a.localeCompare(b,"ja"));
    let pq=0,pw=0;const subItems=[];
    subs.forEach(sub=>{
-    const r=reportBucketTable(`切断-${sub}`,by[p][sub],`切断-${sub} 小計`);
+    const r=reportBucketTable(`切断-${sub}`,by[p][sub],`切断-${sub} 小計`,p);
     pq+=r.q;pw+=r.w;
     subItems.push({title:`切断-${sub}`,totalLabel:`切断-${sub} 小計`,cnt:by[p][sub].cnt,rows:r.rows,q:r.q,w:r.w,html:r.html});
    });
    sections.push({proc:p,isCut:true,subItems,q:pq,w:pw});
   }else{
-   const r=reportBucketTable(label,by[p][""],`${label} 合計`);
-   sections.push({proc:p,isCut:false,title:label,totalLabel:`${label} 合計`,cnt:by[p][""].cnt,rows:r.rows,q:r.q,w:r.w,html:r.html});
+   const r=reportBucketTable(label,by[p][""],`${label} 合計`,p);
+   sections.push({proc:p,isCut:false,title:label,totalLabel:`${label} 合計`,cnt:by[p][""].cnt,rows:r.rows,holeRows:r.holeRows,holeTotal:r.holeTotal,holeUntracked:r.holeUntracked,q:r.q,w:r.w,html:r.html});
   }
  });
  return sections;
@@ -2176,6 +2395,33 @@ async function exportDailyReportExcel(){
   curRow+=2;
   return totR;
  };
+ const addHoleDiaBlock=(holeRows,holeTotal)=>{
+  if(!holeRows||!holeRows.length)return;
+  rows.push({r:curRow,ht:20,cells:[{c:1,t:"s",v:"キリ穴（穴径別内訳）",st:11},{c:2,t:"b",st:11},{c:3,t:"b",st:11},{c:4,t:"b",st:11}]});
+  merges.push(`A${curRow}:D${curRow}`);
+  curRow++;
+  rows.push({r:curRow,ht:20,cells:["穴径","穴数(穴)","枚数(枚)","重量(kg)"].map((h,i)=>({c:i+1,t:"s",v:h,st:3}))});
+  curRow++;
+  const startR=curRow;
+  holeRows.forEach(hr=>{
+   const diaTxt=fmtHoleDia(hr.dia);
+   const hw=Math.round(num(hr.w)*10)/10;
+   colWidths[0]=Math.max(colWidths[0],Math.min(34,Math.ceil(xlsxTextWidth(diaTxt)+2)));
+   rows.push({r:curRow,ht:18,cells:[{c:1,t:"s",v:diaTxt,st:4},{c:2,t:"n",v:num(hr.holes),st:5},{c:3,t:"n",v:num(hr.qty),st:5},{c:4,t:"n",v:hw,st:6}]});
+   curRow++;
+  });
+  const endR=curRow-1;
+  const totR=curRow;
+  const dedupW=Math.round(num(holeTotal.w)*10)/10;
+  colWidths[0]=Math.max(colWidths[0],Math.min(34,Math.ceil(xlsxTextWidth("合計(重複除く)")+2)));
+  rows.push({r:totR,ht:19,cells:[
+   {c:1,t:"s",v:"合計(重複除く)",st:13},
+   {c:2,t:"f",f:`SUM(B${startR}:B${endR})`,v:num(holeTotal.holes),st:8},
+   {c:3,t:"n",v:num(holeTotal.qty),st:8},
+   {c:4,t:"n",v:dedupW,st:9}
+  ]});
+  curRow+=2;
+ };
  sections.forEach(sec=>{
   if(sec.isCut){
    const subRows=sec.subItems.map(sub=>addBlock(sub.title,sub.rows,sub.totalLabel));
@@ -2193,6 +2439,9 @@ async function exportDailyReportExcel(){
    }
   }else{
    addBlock(sec.title,sec.rows,sec.totalLabel);
+   if(sec.proc==="キリ"&&sec.holeRows&&sec.holeRows.length){
+    addHoleDiaBlock(sec.holeRows,sec.holeTotal);
+   }
   }
  });
  const bytes=xlsxBuildTableWorkbook([{sheetName:"日報",colWidths,rows,merges,landscape:false}]);
