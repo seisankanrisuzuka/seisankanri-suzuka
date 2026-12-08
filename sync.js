@@ -1763,6 +1763,9 @@ function repMinusDays(ymd, days){
 }
 function repAddListToEntries(entries, l, targetMonth){
   const rowMats = [];
+  const holeDias = {};
+  const holeTotal = { holes: 0, qty: 0, w: 0 };
+  let listHasRowHoles = false;
   (l.rows || []).forEach(r => {
     const q = repNum(r.qty);
     const w = r.angleWeight != null ? q * repNum(r.angleWeight) : repNum(r.weight);
@@ -1770,7 +1773,27 @@ function repAddListToEntries(entries, l, targetMonth){
     const t = repNumFrom(r.thickness);
     const mk = mat + '\u0001' + (t === null ? '' : String(t));
     rowMats.push({ mk, mat, t, q, w });
+    if(r.holes && typeof r.holes === 'object'){
+      let rowHoleSum = 0;
+      Object.entries(r.holes).forEach(([rawDia, rawCnt]) => {
+        const dia = String(rawDia ?? '').normalize('NFKC').replace(/[φΦ]/g, '').trim();
+        const hc = repNum(rawCnt);
+        if(!dia || !(hc > 0)) return;
+        const dObj = holeDias[dia] || (holeDias[dia] = { dia, holes: 0, qty: 0, w: 0 });
+        dObj.holes += hc;
+        dObj.qty += q;
+        dObj.w += w;
+        rowHoleSum += hc;
+      });
+      if(rowHoleSum > 0){
+        listHasRowHoles = true;
+        holeTotal.holes += rowHoleSum;
+        holeTotal.qty += q;
+        holeTotal.w += w;
+      }
+    }
   });
+  const holeUntracked = (!listHasRowHoles && repNum(l.holeCount) > 0) ? repNum(l.holeCount) : 0;
   const addBucket = (kind, dt, proc, sub) => {
     if(!dt || !/^\d{4}-\d{2}-\d{2}$/.test(dt) || dt.slice(0, 7) !== targetMonth) return;
     const ek = `${kind}|${dt}|${proc}|${sub}`;
@@ -1781,6 +1804,24 @@ function repAddListToEntries(entries, l, targetMonth){
       m.qty += rm.q;
       m.w += rm.w;
     });
+    if(kind === 'done' && proc === 'キリ'){
+      Object.entries(holeDias).forEach(([dia, hd]) => {
+        e.holeDias = e.holeDias || {};
+        const dst = e.holeDias[dia] || (e.holeDias[dia] = { dia, holes: 0, qty: 0, w: 0 });
+        dst.holes += hd.holes;
+        dst.qty += hd.qty;
+        dst.w += hd.w;
+      });
+      if(holeTotal.holes > 0){
+        e.holeTotal = e.holeTotal || { holes: 0, qty: 0, w: 0 };
+        e.holeTotal.holes += holeTotal.holes;
+        e.holeTotal.qty += holeTotal.qty;
+        e.holeTotal.w += holeTotal.w;
+      }
+      if(holeUntracked > 0){
+        e.holeUntracked = (e.holeUntracked || 0) + holeUntracked;
+      }
+    }
   };
   if(repCutLabel(l) === '外注'){
     addBucket('outcut', repDueStart(l), '切断', '外注');
