@@ -440,8 +440,8 @@ body.on-stage .arch-toggle span{display:none}
 .el-who{font-weight:700;color:#0f172a}
 .el-who small{display:block;font-weight:400;color:#64748b;font-size:10.5px}
 </style>
-  <script src="firebase-config.js?v=20261208d"></script>
-  <script src="sync.js?v=20261208d"></script>
+  <script src="firebase-config.js?v=20261208e"></script>
+  <script src="sync.js?v=20261208e"></script>
 </head>
 <body>
 <header><div><h1>生産管理システム</h1></div></header>
@@ -578,7 +578,7 @@ body.on-stage .arch-toggle span{display:none}
 <div class="rep-xlsx-bar">
  <button class="btn teal small" type="button" id="reportXlsxDayBtn">エクセル出力（1日ごと）</button>
  <button class="btn small" type="button" id="reportXlsxMonthBtn">エクセル出力（1カ月ごと）</button>
- <span id="reportXlsxMsg" class="help" style="margin:0;flex:1 1 220px">各工程（シート）の上部に複合グラフ、その下に合計枚数・合計重量の表を配置します。</span>
+ <span id="reportXlsxMsg" class="help" style="margin:0;flex:1 1 220px">各工程（シート）の上部に複合グラフ、その下に合計枚数・合計重量（キリ穴は穴径別の穴数・枚数・重量も）を配置します。</span>
 </div>
 <div class="rep-chart-legend">
  <span><span class="rep-lg-bar"></span>角重量（左軸：kg）</span>
@@ -2553,14 +2553,14 @@ function collectReportSeries(start,end,procFilter,mode){
   }
   return seriesMap[sKey];
  };
- const ensureBucket=(s,bKey)=>s.buckets[bKey]=s.buckets[bKey]||{cnt:0,mats:{}};
+ const ensureBucket=(s,bKey)=>s.buckets[bKey]=s.buckets[bKey]||{cnt:0,mats:{},holeDias:{},holeTotal:{holes:0,qty:0,w:0},holeUntracked:0};
  reportAllLists().forEach(l=>{
   const isOutCut=cutLabel(l)==="外注";
   if(isOutCut&&matchReportFilter(procFilter,"切断","外注")){
    const dt=dueStart(l);
    if(dt&&dt>=start&&dt<=end){
     const bKey=mode==="month"?dt.slice(0,7):dt;
-    addMatsToBucket(ensureBucket(ensureSeries("切断","外注"),bKey),l);
+    addMatsToBucket(ensureBucket(ensureSeries("切断","外注"),bKey),l,"切断");
    }
   }
   const seen=new Set();
@@ -2573,7 +2573,7 @@ function collectReportSeries(start,end,procFilter,mode){
    const dt=doneDateOf(l,p);
    if(!dt||dt<start||dt>end)return;
    const bKey=mode==="month"?dt.slice(0,7):dt;
-   addMatsToBucket(ensureBucket(ensureSeries(p,sub),bKey),l);
+   addMatsToBucket(ensureBucket(ensureSeries(p,sub),bKey),l,p);
   });
  });
  const smStart=start.slice(0,7),smEnd=end.slice(0,7);
@@ -2936,13 +2936,74 @@ function xlsxBuildComboWorkbook(sheets){
   rowsXml+=`<row r="${qtyRow}" ht="18" customHeight="1">${qtyCells}</row>`;
   rowsXml+=`<row r="${wRow}" ht="18" customHeight="1">${wCells}</row>`;
 
+  let lastRow=wRow;
+  const merges=[];
+  const diaList=Array.isArray(sh.holeDias)?sh.holeDias:[];
+  const untrackedHoles=num(sh.holeUntracked);
+  if(diaList.length||untrackedHoles>0){
+   let curR=wRow+2;
+   const appendMetricRow=(label,lblSt,vals,st,totSt,isDec)=>{
+    let cells=sCell("A"+curR,label,lblSt);
+    colWidths[0]=Math.max(colWidths[0],Math.min(34,Math.ceil(xlsxTextWidth(label)+2)));
+    let sumVal=0;
+    vals.forEach((rawV,ci)=>{
+     const cLet=xlsxColName(startCol+ci);
+     const v=isDec?(Math.round(num(rawV)*10)/10):num(rawV);
+     sumVal+=v;
+     cells+=nCell(cLet+curR,v,st);
+     const txt=isDec?fmtDec(v):fmtInt(v);
+     colWidths[ci+1]=Math.max(colWidths[ci+1],Math.min(18,Math.round((xlsxTextWidth(txt)+1.5)*10)/10));
+    });
+    const totRounded=isDec?(Math.round(sumVal*10)/10):sumVal;
+    cells+=fCell(totColLet+curR,`SUM(B${curR}:${endColLet}${curR})`,totRounded,totSt);
+    const totTxt=isDec?fmtDec(totRounded):fmtInt(totRounded);
+    colWidths[colWidths.length-1]=Math.max(colWidths[colWidths.length-1],Math.min(20,Math.round((xlsxTextWidth(totTxt)+1.7)*10)/10));
+    rowsXml+=`<row r="${curR}" ht="18" customHeight="1">${cells}</row>`;
+    lastRow=curR;
+    curR++;
+   };
+   if(diaList.length){
+    let titleCells=sCell("A"+curR,`キリ穴 穴径別内訳（${sh.dateLabel}別）`,11);
+    for(let ci=2;ci<=totCol;ci++)titleCells+=`<c r="${xlsxColName(ci)}${curR}" s="11"/>`;
+    rowsXml+=`<row r="${curR}" ht="20" customHeight="1">${titleCells}</row>`;
+    merges.push(`A${curR}:${totColLet}${curR}`);
+    lastRow=curR;curR++;
+    let hCells=sCell("A"+curR,"穴径・項目",3);
+    sh.pts.forEach((p,ci)=>{hCells+=sCell(xlsxColName(startCol+ci)+curR,p.label,3);});
+    hCells+=sCell(totColLet+curR,"合計",3);
+    rowsXml+=`<row r="${curR}" ht="20" customHeight="1">${hCells}</row>`;
+    lastRow=curR;curR++;
+    diaList.forEach(dia=>{
+     const dLbl=fmtHoleDia(dia);
+     appendMetricRow(`${dLbl} 穴数(穴)`,13,sh.pts.map(p=>num(p.holeDias?.[dia]?.holes)),5,8,false);
+     appendMetricRow(`${dLbl} 枚数(枚)`,13,sh.pts.map(p=>num(p.holeDias?.[dia]?.qty)),5,8,false);
+     appendMetricRow(`${dLbl} 重量(kg)`,13,sh.pts.map(p=>num(p.holeDias?.[dia]?.w)),6,9,true);
+    });
+    appendMetricRow("穴径別 合計 穴数(穴)",13,sh.pts.map(p=>num(p.holeTotal?.holes)),8,8,false);
+    appendMetricRow("穴径別 合計 枚数(重複除く)(枚)",13,sh.pts.map(p=>num(p.holeTotal?.qty)),8,8,false);
+    appendMetricRow("穴径別 合計 重量(重複除く)(kg)",13,sh.pts.map(p=>num(p.holeTotal?.w)),9,9,true);
+    rowsXml+=`<row r="${curR}" ht="17" customHeight="1">${sCell("A"+curR,"※ 1部品に複数の穴径がある場合は各穴径にその部品の枚数・重量を計上し、合計行では重複を除いた枚数・重量を表示しています。",2)}</row>`;
+    lastRow=curR;curR++;
+   }
+   if(untrackedHoles>0){
+    rowsXml+=`<row r="${curR}" ht="17" customHeight="1">${sCell("A"+curR,`※ 穴情報CSV未取込の手入力・旧データ（${fmt(untrackedHoles)}穴分）は穴径別内訳に含まれません。`,2)}</row>`;
+    lastRow=curR;curR++;
+   }
+   colsXml=colWidths.map((w,ci)=>`<col min="${ci+1}" max="${ci+1}" width="${w}" customWidth="1"/>`).join("");
+   if(chartEndCol>totCol){
+    colsXml+=`<col min="${totCol+1}" max="${chartEndCol}" width="${padWidth}" customWidth="1"/>`;
+   }
+  }
+  const mergesXml=merges.length?`<mergeCells count="${merges.length}">${merges.map(m=>`<mergeCell ref="${m}"/>`).join("")}</mergeCells>`:"";
+
   const sheetXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<dimension ref="A1:${totColLet}${wRow}"/>
+<dimension ref="A1:${totColLet}${lastRow}"/>
 <sheetViews><sheetView${idx===1?' tabSelected="1"':''} workbookViewId="0"/></sheetViews>
 <sheetFormatPr defaultRowHeight="18"/>
 <cols>${colsXml}</cols>
 <sheetData>${rowsXml}</sheetData>
+${mergesXml}
 <pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>
 <drawing r:id="rId1"/>
 </worksheet>`;
@@ -3092,7 +3153,26 @@ async function exportReportExcel(mode){
  const dateCol=mode==="month"?"年月":"日付";
  const sheets=keys.map(k=>{
   const s=seriesMap[k];
-  const pts=buckets.map(b=>{const v=bucketTotals(s.buckets[b.key]);return {label:mode==="month"?(b.noYear||b.short):b.short,qty:v.qty,w:Math.round(v.w*10)/10,cnt:v.cnt}});
+  const isKiri=s.proc==="キリ";
+  const diaSet=new Set();
+  let holeUntrackedTotal=0;
+  const pts=buckets.map(b=>{
+   const bk=s.buckets[b.key];
+   const v=bucketTotals(bk);
+   if(isKiri&&bk){
+    Object.entries(bk.holeDias||{}).forEach(([d,obj])=>{if(obj&&obj.holes>0)diaSet.add(d);});
+    holeUntrackedTotal+=num(bk.holeUntracked);
+   }
+   return {
+    label:mode==="month"?(b.noYear||b.short):b.short,
+    qty:v.qty,
+    w:Math.round(v.w*10)/10,
+    cnt:v.cnt,
+    holeDias:isKiri?(bk?.holeDias||{}):null,
+    holeTotal:isKiri?(bk?.holeTotal||{holes:0,qty:0,w:0}):null
+   };
+  });
+  const holeDias=isKiri?[...diaSet].sort(compareHoleDia):[];
   const tq=pts.reduce((a,p)=>a+p.qty,0),tw=Math.round(pts.reduce((a,p)=>a+p.w,0)*10)/10;
   const sName=s.proc==="切断"&&s.sub==="外注"?"切断-外注(納期基準)":s.itemName;
   return {
@@ -3101,7 +3181,9 @@ async function exportReportExcel(mode){
    subtitle:`集計基準：${s.basis}　｜　合計枚数：${fmt(tq)}枚　｜　合計重量：${fmt(tw)} kg`,
    chartTitle:`${s.title}（${modeLabel}）`,
    dateLabel:dateCol,
-   pts
+   pts,
+   holeDias,
+   holeUntracked:isKiri?holeUntrackedTotal:0
   };
  });
  const xlsxBytes=xlsxBuildComboWorkbook(sheets);
