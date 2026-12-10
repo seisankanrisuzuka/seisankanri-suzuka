@@ -70,7 +70,7 @@ function chain(map, name, fn){
   return next;
 }
 
-/* ---------- 15業務タブと権限（2ロール構成：管理者 admin / 一般社員 staff） ---------- */
+/* ---------- 16業務タブと権限（2ロール構成：管理者 admin / 一般社員 staff） ---------- */
 const ALL_BUSINESS_TABS = [
   { id: 'dashboard', label: '全体状況' },
   { id: 'register', label: 'リスト登録' },
@@ -82,6 +82,7 @@ const ALL_BUSINESS_TABS = [
   { id: 'stage-bevel', label: '開先工程' },
   { id: 'stage-bend', label: '曲げ工程' },
   { id: 'loading', label: '積み込み' },
+  { id: 'unloading', label: '荷下ろし' },
   { id: 'delivery', label: '配達表' },
   { id: 'delivery-search', label: '配達検索' },
   { id: 'plan', label: '生産計画' },
@@ -133,8 +134,8 @@ const Policy = {
           const hasProg = Policy.hasTab(s, 'production') || STAGE_TABS.some(t => Policy.hasTab(s, t));
           if (!hasProg) return `工程進捗の変更権限がありません`;
         } else if (FIELD_GROUP[f] === 'piles') {
-          const hasPile = Policy.hasTab(s, 'production') || Policy.hasTab(s, 'loading') || STAGE_TABS.some(t => Policy.hasTab(s, t));
-          if (!hasPile) return `積込・山割当の変更権限がありません`;
+          const hasPile = Policy.hasTab(s, 'production') || Policy.hasTab(s, 'loading') || Policy.hasTab(s, 'unloading') || STAGE_TABS.some(t => Policy.hasTab(s, t));
+          if (!hasPile) return `積込・荷下ろし・山割当の変更権限がありません`;
         } else if (FIELD_GROUP[f] === 'delivery') {
           if (!Policy.hasTab(s, 'delivery')) return `納品情報の変更には「配達表」タブの許可が必要です`;
         }
@@ -279,6 +280,7 @@ const S = {
   enableAudit: true,   // 操作履歴保存スイッチ
   dayTimer: null, day: null, changingPw: false,
   reportClosedLists: new Map(),
+  reportClosedBases: new Map(),
   reportLoadedSince: null,
   reportSummaries: new Map(),
   reportSummaryFetched: new Set(),
@@ -505,7 +507,7 @@ function pushLists(){ return chain(S.q, 'lists', async () => {
   const hasRegister = Policy.hasTab(staff, 'register');
   const hasDelivery = Policy.hasTab(staff, 'delivery');
   const hasProg = Policy.hasTab(staff, 'production') || STAGE_TABS.some(t => Policy.hasTab(staff, t));
-  const hasPile = Policy.hasTab(staff, 'production') || Policy.hasTab(staff, 'loading') || STAGE_TABS.some(t => Policy.hasTab(staff, t));
+  const hasPile = Policy.hasTab(staff, 'production') || Policy.hasTab(staff, 'loading') || Policy.hasTab(staff, 'unloading') || STAGE_TABS.some(t => Policy.hasTab(staff, t));
 
   for(const [id, doc] of cur){
     const b = S.base.lists.get(id);
@@ -602,6 +604,55 @@ function pushLists(){ return chain(S.q, 'lists', async () => {
     fail(e, 'リスト');
   }
 });}
+
+function pushClosedList(l){
+  if(!l || l.serial == null) return Promise.resolve();
+  const id = String(l.serial);
+  return chain(S.q, 'lists', async () => {
+    const base = S.reportClosedBases.get(id);
+    if(!base) return;
+    const staff = S.staff;
+    const isAdmin = Policy.admin(staff);
+    const hasRegister = Policy.hasTab(staff, 'register');
+    const hasDelivery = Policy.hasTab(staff, 'delivery');
+    const hasProg = Policy.hasTab(staff, 'production') || STAGE_TABS.some(t => Policy.hasTab(staff, t));
+    const hasPile = Policy.hasTab(staff, 'production') || Policy.hasTab(staff, 'loading') || Policy.hasTab(staff, 'unloading') || STAGE_TABS.some(t => Policy.hasTab(staff, t));
+    const doc = listToDoc(l);
+    let ops = diff(base, doc, skipLocal);
+    if(!isAdmin){
+      if(!hasRegister) ops = ops.filter(o => FIELD_GROUP[o.p[0]] !== 'info');
+      if(!hasRegister && !hasDelivery) ops = ops.filter(o => FIELD_GROUP[o.p[0]] !== 'note');
+      if(!hasDelivery) ops = ops.filter(o => FIELD_GROUP[o.p[0]] !== 'delivery');
+      if(!hasProg) ops = ops.filter(o => FIELD_GROUP[o.p[0]] !== 'progress');
+      if(!hasPile) ops = ops.filter(o => FIELD_GROUP[o.p[0]] !== 'piles');
+      if(!hasRegister && !hasPile) ops = ops.filter(o => !DERIVED.includes(o.p[0]));
+    }
+    if(!ops.length) return;
+    if(!allowed('lists', id, 'update', ops)) return resync();
+    try {
+      const res = await S.store.runTx(async tx => {
+        const pre = await tx.get('lists', id);
+        if(!pre || pre.deleted) return { gone: true };
+        return await txUpdate(tx, 'lists', id, ops, base, pre);
+      });
+      if(res && res.gone){
+        S.reportClosedLists.delete(id);
+        S.reportClosedBases.delete(id);
+        toast(`工程番号 ${id} は他社員に削除されています`, 'err');
+        if(S.B && S.B.renderSoon) S.B.renderSoon();
+        return;
+      }
+      const savedDoc = { ...stripServer(res.latest), version: res.version || (res.latest && res.latest.version) || 1 };
+      S.reportClosedBases.set(id, savedDoc);
+      const ls = docToList(savedDoc);
+      if(S.B && S.B.normalize) S.B.normalize(ls);
+      S.reportClosedLists.set(id, ls);
+      if(S.B && S.B.renderSoon) S.B.renderSoon();
+    } catch(e) {
+      fail(e, 'リスト');
+    }
+  });
+}
 
 /* ---------- 配達表・メモの差分送信 ---------- */
 const metaKeys = m => Object.keys(m || {});
@@ -1084,8 +1135,8 @@ function switchTab(tabId){
     return;
   }
 
-  // 6. 工程・積込・全体状況タブ
-  if(['dashboard', 'production', 'loading'].includes(tabId)){
+  // 6. 工程・積込・荷下ろし・全体状況タブ
+  if(['dashboard', 'production', 'loading', 'unloading'].includes(tabId)){
     if(!S.listUnsubs.length) startLists();
     return;
   }
@@ -1106,7 +1157,7 @@ function switchTab(tabId){
 
 function resync(){
   const B = S.B; S.raw.clear(); S.pendingCreate.clear(); B.setLists([]); S.base.lists.clear();
-  S.reportClosedLists.clear(); S.reportLoadedSince = null;
+  S.reportClosedLists.clear(); S.reportClosedBases.clear(); S.reportLoadedSince = null;
   S.reportSummaries.clear(); S.reportSummaryFetched.clear();
   S.searchEvents.clear(); S.searchEventsSince = null;
   S.listEditLogs.clear(); S.listEditLogsSince = null; S.listEditLogsRulesWarn = false;
@@ -1855,11 +1906,14 @@ async function ensureReportRange(start, end, forceRefresh = false, listsOnly = f
   while(_reportRangeJob) await _reportRangeJob;
   if(forceRefresh){
     S.reportClosedLists.clear();
+    S.reportClosedBases.clear();
     S.reportLoadedSince = null;
-    S.reportSummaries.clear();
-    S.reportSummaryFetched.clear();
-    S.searchEvents.clear();
-    S.searchEventsSince = null;
+    if(!listsOnly){
+      S.reportSummaries.clear();
+      S.reportSummaryFetched.clear();
+      S.searchEvents.clear();
+      S.searchEventsSince = null;
+    }
   }
   const months = listsOnly ? [] : repMonthsBetween(start, end);
   const missingMonths = months.filter(m => !S.reportSummaryFetched.has(m));
@@ -1901,9 +1955,13 @@ async function ensureReportRange(start, end, forceRefresh = false, listsOnly = f
           ]);
           docs.forEach(({ id, data }) => {
             if(!data || data.deleted || data.isOpen !== false) return;
-            const ls = docToList(stripServer(data));
+            const server = stripServer(data);
+            const ls = docToList(server);
             if(S.B && S.B.normalize) S.B.normalize(ls);
-            S.reportClosedLists.set(id, ls);
+            const baseDoc = listToDoc(ls);
+            baseDoc.version = data.version || 1;
+            S.reportClosedBases.set(id, baseDoc);
+            S.reportClosedLists.set(id, docToList(baseDoc));
           });
           S.reportLoadedSince = fetchStart;
           updated = true;
@@ -1927,7 +1985,7 @@ async function ensureReportRange(start, end, forceRefresh = false, listsOnly = f
   return _reportRangeJob;
 }
 
-async function ensureDeliverySearchRange(start, end){
+async function ensureDeliverySearchRange(start, end, forceRefresh = false){
   if(!S.store || !S.staff) return;
   const tday = today();
   let s = start, e = end;
@@ -1935,7 +1993,7 @@ async function ensureDeliverySearchRange(start, end){
   else if(s && !e){ e = tday >= s ? tday : s; }
   else if(!s && e){ s = repMinusDays(e, 90); }
   if(s > e){ const tmp = s; s = e; e = tmp; }
-  await ensureReportRange(s, e, false, true);
+  await ensureReportRange(s, e, !!forceRefresh, true);
   const cutoff60 = repMinusDays(tday, 60);
   const evStart = s < cutoff60 ? s : cutoff60;
   if(!S.searchEventsSince || evStart < S.searchEventsSince){
@@ -2481,7 +2539,7 @@ const Sync = {
 
     initAuthListener();
   },
-  pushLists, pushDelivery, pushStage, pushSettings, nextSerial,
+  pushLists, pushClosedList, pushDelivery, pushStage, pushSettings, nextSerial,
   pushListEditLog, ensureListEditLogsRange,
   getListEditLogs: () => [...S.listEditLogs.values()],
   hasListEditLogsRulesWarn: () => S.listEditLogsRulesWarn,

@@ -173,17 +173,36 @@ body.on-stage main{padding:4px 8px}
 .load-hist{margin-top:6px;font-size:12px}
 .load-hist summary{cursor:pointer;color:var(--muted)}
 @media(max-width:760px){
- #loadTable table{min-width:0!important;display:block;width:100%}
- #loadTable thead{display:none}
- #loadTable tbody,#loadTable tr,#loadTable td{display:block}
- #loadTable tr{padding:8px 0;border-bottom:1px solid #d9e2ec}
- #loadTable td{padding:3px 0!important;white-space:normal!important;border:0!important}
+ #loadTable table,#unloadTable table{min-width:0!important;display:block;width:100%}
+ #loadTable thead,#unloadTable thead{display:none}
+ #loadTable tbody,#loadTable tr,#loadTable td,#unloadTable tbody,#unloadTable tr,#unloadTable td{display:block}
+ #loadTable tr,#unloadTable tr{padding:8px 0;border-bottom:1px solid #d9e2ec}
+ #loadTable td,#unloadTable td{padding:3px 0!important;white-space:normal!important;border:0!important}
 
- #loadTable tr{display:grid;grid-template-columns:1fr auto;column-gap:10px;align-items:start}
- #loadTable td.ld-info{grid-column:1;grid-row:1}
- #loadTable td.ld-count{grid-column:2;grid-row:1;padding-top:2px!important}
- #loadTable td.ld-piles{grid-column:1/3;grid-row:2;margin-top:6px}
+ #loadTable tr,#unloadTable tr{display:grid;grid-template-columns:1fr auto;column-gap:10px;align-items:start}
+ #loadTable td.ld-info,#unloadTable td.uld-info{grid-column:1;grid-row:1}
+ #loadTable td.ld-count,#unloadTable td.uld-count{grid-column:2;grid-row:1;padding-top:2px!important}
+ #loadTable td.ld-piles,#unloadTable td.uld-piles{grid-column:1/3;grid-row:2;margin-top:6px}
 }
+/* ===== 荷下ろし一覧：納入先ミス防止＆枝番チェック表示 ===== */
+.unload-quick-dates{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.unload-quick-dates .btn{padding:3px 8px;font-size:11px;font-weight:600}
+.unload-dest-box{background:#eff6ff;border:2px solid #2563eb;border-radius:8px;padding:6px 10px;margin-bottom:6px}
+.unload-dest-label{display:inline-block;background:#1d4ed8;color:#fff;font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:4px;margin-right:6px;vertical-align:middle}
+.unload-dest-name{font-size:15px;font-weight:800;color:#0f172a;vertical-align:middle;word-break:break-word}
+.unload-pile-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}
+.pile-chip.unload-chip{align-items:flex-start;padding:7px 9px;white-space:normal;border-width:2px;transition:background .15s,border-color .15s}
+.pile-chip.unload-chip.pending{background:#fff7ed;border-color:#fdba74}
+.pile-chip.unload-chip.unloaded{background:#dcfce7;border-color:#22c55e}
+.pile-chip.unload-chip.other-match{opacity:.68;border-style:dashed}
+.uld-chip-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.uld-pid{font-size:14px;font-weight:800;color:#0f172a;word-break:break-all}
+.uld-meta{font-size:11px;color:#475569;line-height:1.35}
+.uld-done-at{font-size:11px;font-weight:700;color:#15803d;line-height:1.35}
+.pile-chip.unload-chip .pst{flex:0 0 auto;padding:2px 6px;border-radius:999px;font-size:11px;font-weight:800}
+.pile-chip.unload-chip.pending .pst{background:#ffedd5;color:#c2410c}
+.pile-chip.unload-chip.unloaded .pst{background:#bbf7d0;color:#166534}
+.uld-other-tag{display:inline-block;font-size:10px;font-weight:700;color:#64748b;background:#e2e8f0;border-radius:4px;padding:0 4px;margin-left:4px}
 
 /* 工程ごとの状態チップ */
 .pchips{display:flex;flex-wrap:wrap;gap:3px;margin:3px 0 4px}
@@ -440,8 +459,8 @@ body.on-stage .arch-toggle span{display:none}
 .el-who{font-weight:700;color:#0f172a}
 .el-who small{display:block;font-weight:400;color:#64748b;font-size:10.5px}
 </style>
-  <script src="firebase-config.js?v=20261208e"></script>
-  <script src="sync.js?v=20261208e"></script>
+  <script src="firebase-config.js?v=20261209c"></script>
+  <script src="sync.js?v=20261209c"></script>
 </head>
 <body>
 <header><div><h1>生産管理システム</h1></div></header>
@@ -456,6 +475,7 @@ body.on-stage .arch-toggle span{display:none}
 <button data-page="stage-bevel">開先工程</button>
 <button data-page="stage-bend">曲げ工程</button>
 <button data-page="loading">積み込み</button>
+<button data-page="unloading">荷下ろし</button>
 <button data-page="delivery">配達表</button>
 <button data-page="delivery-search">配送検索</button>
 <button data-page="plan">生産計画</button>
@@ -537,6 +557,49 @@ body.on-stage .arch-toggle span{display:none}
 <section id="loading" class="page">
 <div class="panel no-print"><h2>積み込み対象を検索</h2><div class="row"><div class="field"><label>納期（開始日）</label><input id="loadDueStart" type="date"></div><div class="field"><label>納期（終了日）</label><input id="loadDueEnd" type="date"></div><div class="field"><label>工事名（キーワード）</label><input id="loadJobSearch" placeholder="工事名の一部"></div><div class="field"><label>納入先（キーワード）</label><input id="loadDestSearch" placeholder="納入先の一部"></div><div class="field"><label>配送方法</label><select id="loadMethodSearch"><option value="">すべて</option><option>配達</option><option>本社引取</option><option>亀山引取</option><option>宅配便</option><option>傭車(宵積み)</option><option>傭車(当日積み)</option></select></div></div><div class="btn-bar"><button class="btn" id="loadSearchBtn">検索</button><button class="btn secondary" id="loadClearBtn">解除</button></div></div>
 <div class="panel"><h2>積み込み一覧</h2><div id="loadTable" class="tablewrap"></div></div>
+</section>
+<section id="unloading" class="page">
+<div class="panel no-print">
+  <h2>荷下ろし対象を検索（配達のみ）</h2>
+  <p class="help">配送方法が「配達」で積み込み済みの山のみ表示します（傭車(宵積み)・引取・宅配便などは表示しません）。積み込んだ日付・積込み担当者名・納入先・キーワードで一覧を出し、荷下ろしした山の工程番号（枝番付き）をチェックしてください。</p>
+  <div class="row">
+    <div class="field">
+      <label for="unloadDate">積み込んだ日付</label>
+      <input id="unloadDate" type="date">
+      <div class="unload-quick-dates">
+        <button type="button" class="btn small secondary" id="unloadTodayBtn">今日</button>
+        <button type="button" class="btn small secondary" id="unloadYesterdayBtn">昨日</button>
+        <button type="button" class="btn small secondary" id="unloadAllDateBtn">全日付</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="unloadDriver">積込み担当者名</label>
+      <input id="unloadDriver" list="unloadDriverOptions" placeholder="積み込みタブの担当者名">
+      <datalist id="unloadDriverOptions"></datalist>
+    </div>
+    <div class="field">
+      <label for="unloadDest">納入先</label>
+      <input id="unloadDest" placeholder="納入先の一部を入力">
+    </div>
+    <div class="field">
+      <label for="unloadKeyword">キーワード検索</label>
+      <input id="unloadKeyword" placeholder="工程番号(枝番)・工事名・需要家・備考など">
+    </div>
+  </div>
+  <div style="margin:4px 0 8px">
+    <label class="inline-check" style="display:inline-flex;align-items:center;gap:6px">
+      <input id="unloadOnlyPending" type="checkbox" style="width:auto"> 未荷下ろしがある工事だけ表示
+    </label>
+  </div>
+  <div class="btn-bar">
+    <button class="btn" type="button" id="unloadSearchBtn">検索</button>
+    <button class="btn secondary" type="button" id="unloadRefreshBtn">最新データに更新</button>
+    <button class="btn secondary" type="button" id="unloadClearBtn">解除</button>
+  </div>
+  <div id="unloadStatus" class="help" style="margin-top:6px"></div>
+  <div id="unloadCount" class="help" style="margin-top:4px"></div>
+</div>
+<div class="panel"><h2>荷下ろし一覧（配達のみ）</h2><div id="unloadTable" class="tablewrap"></div></div>
 </section>
 <section id="delivery" class="page">
 <div class="panel" id="deliveryBoardPanel"><h2>配達表</h2><p class="help">通常案件は「備考」「登録番号」「伝票番号」を編集できます（配送イベントは日付・配送方法・各項目・削除が可能）。行の順番・メモは配達表専用で保存されます。</p><div class="stage-toolbar no-print"><button class="btn small" id="addDeliveryMemoBtn">メモ行を追加</button><label style="display:inline-flex;align-items:center;gap:4px;margin:0;font-size:11px;font-weight:700;color:#334155">日付<input type="date" id="deliveryTitleDate" style="width:auto;padding:3px 6px;font-size:11px"></label><label style="display:inline-flex;align-items:center;gap:4px;margin:0;font-size:11px;font-weight:700;color:#334155">拠点<select id="deliveryTitleSite" style="width:auto;padding:3px 6px;font-size:11px"><option value="本社">本社</option><option value="亀山">亀山</option></select></label><label class="inline-check" style="display:inline-flex;align-items:center;gap:4px;margin:0;font-size:11px;font-weight:700;color:#334155;cursor:pointer"><input type="checkbox" id="deliveryHideLoadedToday" style="width:auto;margin:0"> 今日積込完了も非表示</label><span class="dl-zoom-bar" title="配達表の拡大・縮小（スマホでは2本指ピンチでも拡大・縮小できます）"><button type="button" class="btn small secondary" id="dlZoomOutBtn" aria-label="縮小">－</button><button type="button" class="btn small secondary" id="dlZoomResetBtn" title="タップで100%に戻す">100%</button><button type="button" class="btn small secondary" id="dlZoomInBtn" aria-label="拡大">＋</button><button type="button" class="btn small secondary" id="dlZoomFitBtn" title="画面幅に全体を合わせる">全体</button></span><button class="btn small secondary" id="printDeliveryBtn">配達表を印刷</button><button class="btn small teal" id="exportDeliveryXlsxBtn">配達表をエクセル出力</button><span id="deliveryXlsxMsg" class="help"></span><span class="help dl-legend">製造状況：灰＝未開始 青＝開始 緑＝完了（切断・バンドソー・キリ穴・ショット・開先・曲げ）</span></div><div id="deliveryMethodFilterBar" class="dl-method-bar no-print"></div><div id="deliveryBoardTable" class="tablewrap"></div></div>
@@ -786,7 +849,7 @@ function paginateTable(containerId,key){const box=$(containerId);if(!box)return;
 function changePage(key,delta){pagePrefs[key]=pagePrefs[key]||{size:50,page:1};pagePrefs[key].page+=delta;paginateTable(pageTargets[key],key)}
 function changePageSize(key,size){pagePrefs[key]={size:Number(size),page:1};paginateTable(pageTargets[key],key)}
 window.changePage=changePage;window.changePageSize=changePageSize;
-function paginateAll(){[['dashTable','dash'],['registerTable','register'],['regEditLogTable','regEditLog'],['prodTable','prod'],['loadTable','load'],['deliverySearchResults','deliverySearch'],['stage-cut-table','stage-cut'],['stage-bandsaw-table','stage-bandsaw'],['stage-kiri-table','stage-kiri'],['stage-shot-table','stage-shot'],['stage-bevel-table','stage-bevel'],['stage-bend-table','stage-bend'],['planResults','planResults'],['planMaterialSummary','planMaterial']].forEach(([id,key])=>paginateTable(id,key));}
+function paginateAll(){[['dashTable','dash'],['registerTable','register'],['regEditLogTable','regEditLog'],['prodTable','prod'],['loadTable','load'],['unloadTable','unload'],['deliverySearchResults','deliverySearch'],['stage-cut-table','stage-cut'],['stage-bandsaw-table','stage-bandsaw'],['stage-kiri-table','stage-kiri'],['stage-shot-table','stage-shot'],['stage-bevel-table','stage-bevel'],['stage-bend-table','stage-bend'],['planResults','planResults'],['planMaterialSummary','planMaterial']].forEach(([id,key])=>paginateTable(id,key));}
 function visibleProdCheckboxes(){return [...document.querySelectorAll('#prodTable tbody tr')].filter(tr=>tr.style.display!=='none').map(tr=>tr.querySelector('.prod-row-select')).filter(Boolean)}
 function syncProdSelectAllBtn(){const btn=$('prodSelectVisibleBtn');if(!btn)return;const boxes=visibleProdCheckboxes();btn.disabled=!boxes.length;const allChecked=boxes.length>0&&boxes.every(cb=>cb.checked);btn.textContent=allChecked?'表示中の選択解除':'表示中を一括選択'}
 function toggleSelectVisibleProd(){const boxes=visibleProdCheckboxes();if(!boxes.length)return;const next=!boxes.every(cb=>cb.checked);boxes.forEach(cb=>{cb.checked=next});syncProdSelectAllBtn()}
@@ -944,6 +1007,215 @@ function partDetailHtml(r){const mat=String(r?.material??"").trim(),sz=partSizeT
 function renderLoad(){const data=loadFilteredLists();$("loadTable").innerHTML=table(["工程番号 / 納入先","山IDごとの積み込み","積込数 / 残り"],data.map(l=>{const piles=l.pileItems||[];const isUnfinished=(l.processes||[]).length>0&&!allDone(l);const pendingProcs=(l.processes||[]).filter(p=>!processDone(l,p));return `<tr><td class="ld-info"><b>${esc(l.serial)}</b> ${deliveryMethodBadge(l)} ${mfgBadge(l)}${processStatusChips(l)}納期：${esc(dueLabel(l))}<br>需要家：${esc(l.customer||"")}<br>工事名：${esc(l.job||"")}<br>納入先：${esc(l.destination||"")}<br>切断方法：${esc(cutLabel(l))}<br>総枚数：${fmt(total(l,"qty"))} 枚<br>角重量：${fmt(total(l,"weight"))} kg<details class="load-hist"><summary>部品明細 ${(l.rows||[]).length}行</summary><div class="help">${(l.rows||[]).length?(l.rows||[]).map(partDetailHtml).join("<br>"):"明細なし"}</div></details></td><td class="ld-piles">${isUnfinished?`<div style="background:#fef2f2;border:2px solid #ef4444;border-radius:8px;padding:8px 10px;margin-bottom:8px"><b style="color:#b91c1c;font-size:12px">⛔ 未完了工程あり！積込禁止</b><div style="font-size:11px;color:#7f1d1d;margin-top:2px">未完了の工程：<b>${esc(pendingProcs.join('・'))}</b><br>※加工漏れ・出荷ミス防止のため、全工程が完了するまで積み込めません。</div></div>`:""}${piles.length?`<div class="pile-grid">${piles.map(p=>`<label class="pile-chip ${p.retired?"retired":p.loaded?"loaded":""}" style="${isUnfinished?"opacity:.45;cursor:not-allowed":""}"><input type="checkbox" ${p.loaded||p._selected?"checked":""} ${p.loaded||p.retired||isUnfinished?"disabled":""} data-toggle-pile="1" data-serial="${esc(l.serial)}" data-pile-id="${esc(p.id)}"><span class="pid">${p.auto?"外注品（一括積込）":esc(p.id)}</span>${p.retired?'<span class="pst">履歴</span>':p.loaded?'<span class="pst">済</span>':""}</label>`).join("")}</div>${piles.some(p=>(p.history||[]).length)?`<details class="load-hist"><summary>積込履歴</summary>${piles.map(p=>(p.history||[]).map(h=>`<div class="help">${esc(p.id)}　${esc(h.driver)}：${esc(h.at)}</div>`).join("")).join("")}</details>`:""}`:(isUnfinished?'<div class="help" style="color:#b91c1c;font-weight:600">製造中（全工程の完了後に山数を登録してください）</div>':'<div class="help" style="color:#166534;font-weight:600">全工程完了。工程管理または最終工程タブで山数を登録してください。</div>')}<div class="no-print" style="margin-top:8px"><input id="driver-${esc(l.serial)}" data-driver-input="1" placeholder="積込担当者名" style="max-width:190px" ${isUnfinished?"disabled":""}><button type="button" class="btn small teal" ${isUnfinished?"disabled style='background:#cbd5e1;cursor:not-allowed'":""} data-apply-piles="1" data-serial="${esc(l.serial)}">${isUnfinished?"全工程完了まで積込不可":"選択した山を積込登録"}</button></div></td><td class="ld-count">${(()=>{if(isUnfinished)return `<div class="load-count lc-making"><div class="lc-label">製造状態</div><div class="lc-num"><span class="lc-n">－</span></div><div class="lc-badge badge red" style="background:#ef4444;color:#fff;font-weight:700">工程未完了</div></div>`;const tot=piles.filter(p=>!p.retired).length,done=loaded(l),rest=piles.filter(p=>!p.loaded&&!p.retired).length;if(!tot)return `<div class="load-count lc-making"><div class="lc-label">積込</div><div class="lc-num"><span class="lc-n">－</span></div><div class="lc-badge badge yellow">山数未登録</div></div>`;return `<div class="load-count ${rest?"lc-rest":"lc-done"}"><div class="lc-label">積込</div><div class="lc-num"><span class="lc-n">${done}</span><span class="lc-sep">/</span><span class="lc-t">${tot}</span><span class="lc-u">山</span></div>${rest?`<div class="lc-badge badge red">残り${rest}山</div>`:`<div class="lc-badge badge green">積込完了</div>`}</div>`})()}</td></tr>`}));paginateTable("loadTable","load")}
 $("loadTable")?.addEventListener("change",e=>{const t=e.target;if(t?.dataset?.togglePile)togglePile(t.dataset.serial,t.dataset.pileId,t.checked)});
 $("loadTable")?.addEventListener("click",e=>{const btn=e.target?.closest?.("button[data-apply-piles]");if(!btn)return;const drv=btn.closest("td")?.querySelector("[data-driver-input]")?.value;applyPileChecks(btn.dataset.serial,drv)});
+function unloadNorm(v){return String(v??"").normalize("NFKC").trim().toLowerCase()}
+function shortAtText(at){
+ const s=String(at??"").trim();
+ const m=s.match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})(?:\s+(\d{1,2}:\d{2}))?/);
+ if(m)return `${Number(m[2])}/${Number(m[3])}${m[4]?" "+m[4]:""}`;
+ return s;
+}
+function unloadActorName(){
+ try{
+  const st=window.Sync&&window.Sync.staff?window.Sync.staff():null;
+  return st?(st.name||st.staffId||""):"";
+ }catch(e){return ""}
+}
+function unloadSourceLists(){
+ const map=new Map();
+ if(window.Sync&&window.Sync.getClosedLists){
+  window.Sync.getClosedLists().forEach(l=>{if(l&&l.serial!=null)map.set(String(l.serial),l)});
+ }
+ lists.forEach(l=>{if(l&&l.serial!=null)map.set(String(l.serial),l)});
+ return [...map.values()];
+}
+function pileHistoriesOf(l,p){
+ const hs=Array.isArray(p?.history)?p.history.filter(h=>h&&(h.driver||h.at)):[];
+ if(hs.length)return hs;
+ const fromLoads=(Array.isArray(l?.loads)?l.loads:[]).filter(ld=>Array.isArray(ld?.pileIds)&&ld.pileIds.includes(p?.id)).map(ld=>({driver:ld.driver||"",at:ld.at||""}));
+ return fromLoads;
+}
+function refreshUnloadDriverOptions(){
+ const dl=$("unloadDriverOptions");if(!dl)return;
+ const drivers=new Set();
+ unloadSourceLists().forEach(l=>{
+  if(String(l.deliveryMethod||"")!=="配達")return;
+  (l.pileItems||[]).forEach(p=>{
+   if(!p.loaded||p.retired)return;
+   pileHistoriesOf(l,p).forEach(h=>{const d=String(h.driver||"").trim();if(d)drivers.add(d)});
+  });
+  (l.loads||[]).forEach(ld=>{const d=String(ld?.driver||"").trim();if(d)drivers.add(d)});
+ });
+ dl.innerHTML=[...drivers].sort((a,b)=>a.localeCompare(b,"ja")).map(d=>`<option value="${esc(d)}">`).join("");
+}
+function unloadPileMatches(l,p,dateVal,drvWords){
+ const hs=pileHistoriesOf(l,p);
+ if(!dateVal&&!drvWords.length)return true;
+ if(!hs.length)return false;
+ return hs.some(h=>{
+  if(dateVal&&dayOfAt(h.at)!==dateVal)return false;
+  if(drvWords.length){
+   const hd=unloadNorm(h.driver);
+   if(!drvWords.every(w=>hd.includes(w)))return false;
+  }
+  return true;
+ });
+}
+function unloadFilteredLists(){
+ const dateVal=$("unloadDate")?.value||"";
+ const drvWords=unloadNorm($("unloadDriver")?.value||"").split(/\s+/).filter(Boolean);
+ const destWords=unloadNorm($("unloadDest")?.value||"").split(/\s+/).filter(Boolean);
+ const kwWords=unloadNorm($("unloadKeyword")?.value||"").split(/\s+/).filter(Boolean);
+ const onlyPending=!!$("unloadOnlyPending")?.checked;
+ const hasPileFilter=!!(dateVal||drvWords.length);
+ const items=[];
+ unloadSourceLists().forEach(l=>{
+  if(String(l.deliveryMethod||"").trim()!=="配達")return;
+  const loadedPiles=(l.pileItems||[]).filter(p=>p.loaded&&!p.retired).sort((a,b)=>num(a.no)-num(b.no)||String(a.id||"").localeCompare(String(b.id||""),undefined,{numeric:true}));
+  if(!loadedPiles.length)return;
+  const matchedPiles=loadedPiles.filter(p=>unloadPileMatches(l,p,dateVal,drvWords));
+  if(hasPileFilter&&!matchedPiles.length)return;
+  if(destWords.length){
+   const destHay=unloadNorm(l.destination||"");
+   if(!destWords.every(w=>destHay.includes(w)))return;
+  }
+  if(kwWords.length){
+   const pileText=loadedPiles.map(p=>`${p.id} ${pileHistoriesOf(l,p).map(h=>`${h.driver||""} ${h.at||""} ${dayOfAt(h.at)}`).join(" ")}`).join(" ");
+   const rowText=(l.rows||[]).map(r=>`${r.name||""} ${r.material||""}`).join(" ");
+   const noteTxt=l.deliveryNote!==undefined?l.deliveryNote:longSizeNote(l);
+   const hay=unloadNorm(`${l.serial} ${pileText} ${l.customer||""} ${l.job||""} ${l.destination||""} ${noteTxt||""} ${cutLabel(l)} ${dueLabel(l)} ${dueStart(l)} ${dueEnd(l)} ${rowText}`);
+   if(!kwWords.every(w=>hay.includes(w)))return;
+  }
+  const doneCount=loadedPiles.filter(p=>p.unloaded).length;
+  const pendingCount=loadedPiles.length-doneCount;
+  if(onlyPending&&pendingCount===0)return;
+  const matchedIds=new Set(matchedPiles.map(p=>p.id));
+  items.push({l,loadedPiles,matchedIds,hasPileFilter,doneCount,pendingCount});
+ });
+ items.sort((a,b)=>{
+  const pa=a.pendingCount>0?0:1,pb=b.pendingCount>0?0:1;
+  if(pa!==pb)return pa-pb;
+  return String(dueStart(a.l)||"9999-99-99").localeCompare(String(dueStart(b.l)||"9999-99-99"))
+   ||String(a.l.destination||"").localeCompare(String(b.l.destination||""),"ja",{numeric:true})
+   ||String(a.l.serial||"").localeCompare(String(b.l.serial||""),undefined,{numeric:true});
+ });
+ return items;
+}
+function persistUnloadList(l,inActive){
+ if(inActive){save();return}
+ renderUnload();
+ if(window.Sync&&window.Sync.on&&window.Sync.pushClosedList){
+  window.Sync.pushClosedList(l);
+ }
+}
+window.toggleUnloadPile=(serial,pileId,checked)=>{
+ let inActive=lists.find(x=>String(x.serial)===String(serial));
+ let l=inActive||unloadSourceLists().find(x=>String(x.serial)===String(serial));
+ const p=l?.pileItems?.find(x=>String(x.id)===String(pileId));
+ if(!l||!p)return;
+ if(checked){
+  p.unloaded=true;
+  p.unloadedAt=new Date().toLocaleString("ja-JP");
+  const actor=unloadActorName();
+  if(actor)p.unloadedBy=actor;else delete p.unloadedBy;
+ }else{
+  delete p.unloaded;
+  delete p.unloadedAt;
+  delete p.unloadedBy;
+ }
+ persistUnloadList(l,!!inActive);
+};
+window.markAllUnloadPiles=(serial,onlyFiltered)=>{
+ let inActive=lists.find(x=>String(x.serial)===String(serial));
+ let l=inActive||unloadSourceLists().find(x=>String(x.serial)===String(serial));
+ if(!l)return;
+ const dateVal=$("unloadDate")?.value||"";
+ const drvWords=unloadNorm($("unloadDriver")?.value||"").split(/\s+/).filter(Boolean);
+ const hasPileFilter=!!(onlyFiltered&&(dateVal||drvWords.length));
+ const targets=(l.pileItems||[]).filter(p=>p.loaded&&!p.retired&&!p.unloaded&&(!hasPileFilter||unloadPileMatches(l,p,dateVal,drvWords)));
+ if(!targets.length)return;
+ const at=new Date().toLocaleString("ja-JP"),actor=unloadActorName();
+ targets.forEach(p=>{
+  p.unloaded=true;
+  p.unloadedAt=at;
+  if(actor)p.unloadedBy=actor;else delete p.unloadedBy;
+ });
+ persistUnloadList(l,!!inActive);
+};
+function renderUnload(){
+ const el=$("unloadTable");if(!el)return;
+ refreshUnloadDriverOptions();
+ const items=unloadFilteredLists();
+ const totalPilesAll=items.reduce((a,x)=>a+x.loadedPiles.length,0);
+ const donePilesAll=items.reduce((a,x)=>a+x.doneCount,0);
+ const cntEl=$("unloadCount");
+ if(cntEl){
+  cntEl.textContent=items.length
+   ?`対象：${items.length}件（全${totalPilesAll}山中 ${donePilesAll}山 荷下ろし済 ／ 残り ${totalPilesAll-donePilesAll}山）`
+   :"該当する「配達」の積込済みリストはありません";
+ }
+ el.innerHTML=table(["納入先・工事情報","工程番号（枝番付き）荷下ろしチェック","荷下ろし状況"],items.map(({l,loadedPiles,matchedIds,hasPileFilter,doneCount,pendingCount})=>{
+  const noteTxt=l.deliveryNote!==undefined?l.deliveryNote:longSizeNote(l);
+  const targetPending=hasPileFilter?loadedPiles.filter(p=>!p.unloaded&&matchedIds.has(p.id)):loadedPiles.filter(p=>!p.unloaded);
+  const chipsHtml=loadedPiles.map(p=>{
+   const hs=pileHistoriesOf(l,p);
+   const lastH=hs[hs.length-1]||null;
+   const drvTxt=lastH&&lastH.driver?lastH.driver:"担当者未記録";
+   const atTxt=lastH&&lastH.at?shortAtText(lastH.at):"";
+   const fullHistTitle=hs.map(h=>`${h.driver||""} ${h.at||""}`.trim()).join(" / ");
+   const isOther=hasPileFilter&&!matchedIds.has(p.id);
+   return `<label class="pile-chip unload-chip ${p.unloaded?"unloaded":"pending"} ${isOther?"other-match":""}" title="${esc(fullHistTitle)}">
+    <input type="checkbox" ${p.unloaded?"checked":""} data-toggle-unload="1" data-serial="${esc(l.serial)}" data-pile-id="${esc(p.id)}">
+    <span class="uld-chip-main">
+     <span class="pid uld-pid">${esc(p.id)}${p.auto?"（外注）":""}${isOther?'<span class="uld-other-tag">別日/他担当</span>':""}</span>
+     <span class="uld-meta">積込：${esc(drvTxt)}${atTxt?`（${esc(atTxt)}）`:""}</span>
+     ${p.unloaded&&p.unloadedAt?`<span class="uld-done-at">下済：${esc(shortAtText(p.unloadedAt))}${p.unloadedBy?` (${esc(p.unloadedBy)})`:""}</span>`:""}
+    </span>
+    <span class="pst">${p.unloaded?"済":"未"}</span>
+   </label>`;
+  }).join("");
+  const bulkBtn=targetPending.length>1?`<div class="no-print" style="margin-top:6px"><button type="button" class="btn small teal" data-unload-all="1" data-serial="${esc(l.serial)}" data-only-filtered="${hasPileFilter?"1":"0"}">${hasPileFilter&&targetPending.length<pendingCount?`一致する山をまとめて下済（${targetPending.length}山）`:`全山まとめて下済（${targetPending.length}山）`}</button></div>`:"";
+  const countBox=`<div class="load-count ${pendingCount?"lc-rest":"lc-done"}"><div class="lc-label">荷下ろし</div><div class="lc-num"><span class="lc-n">${doneCount}</span><span class="lc-sep">/</span><span class="lc-t">${loadedPiles.length}</span><span class="lc-u">山</span></div>${pendingCount?`<div class="lc-badge badge red">残り${pendingCount}山</div>`:`<div class="lc-badge badge green">荷下ろし完了</div>`}</div>`;
+  return `<tr>
+   <td class="uld-info">
+    <div class="unload-dest-box"><span class="unload-dest-label">納入先</span><strong class="unload-dest-name">${esc(l.destination||"（納入先未設定）")}</strong></div>
+    <b>${esc(l.serial)}</b> ${deliveryMethodBadge(l)} 納期：${esc(dueLabel(l))}<br>
+    需要家：${esc(l.customer||"－")}<br>
+    工事名：${esc(l.job||"－")}<br>
+    ${noteTxt?`備考：${esc(noteTxt)}<br>`:""}
+    総枚数：${fmt(total(l,"qty"))} 枚 ／ 角重量：${fmt(total(l,"weight"))} kg
+    <details class="load-hist"><summary>部品明細 ${(l.rows||[]).length}行</summary><div class="help">${(l.rows||[]).length?(l.rows||[]).map(partDetailHtml).join("<br>"):"明細なし"}</div></details>
+   </td>
+   <td class="uld-piles"><div class="unload-pile-grid">${chipsHtml}</div>${bulkBtn}</td>
+   <td class="uld-count">${countBox}</td>
+  </tr>`;
+ }));
+ paginateTable("unloadTable","unload");
+}
+async function loadUnloadData(force=false){
+ const st=$("unloadStatus");
+ const d=$("unloadDate")?.value||"";
+ if(window.Sync&&window.Sync.on&&window.Sync.ensureReportRange){
+  const tday=todayStr();
+  const ymdAgo=(days)=>{const dt=new Date(tday+"T00:00:00");dt.setDate(dt.getDate()-days);return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;};
+  const start=d||ymdAgo(14);
+  const end=tday>=start?tday:start;
+  if(st)st.textContent="過去日の積込データを読み込み中...";
+  try{await window.Sync.ensureReportRange(start,end,!!force,true);}catch(e){}
+  if(st)st.textContent="";
+ }
+ renderUnload();
+}
+$("unloadTable")?.addEventListener("change",e=>{const t=e.target;if(t?.dataset?.toggleUnload)toggleUnloadPile(t.dataset.serial,t.dataset.pileId,t.checked)});
+$("unloadTable")?.addEventListener("click",e=>{const btn=e.target?.closest?.("button[data-unload-all]");if(!btn)return;markAllUnloadPiles(btn.dataset.serial,btn.dataset.onlyFiltered==="1")});
+$("unloadSearchBtn")?.addEventListener("click",()=>loadUnloadData(false));
+$("unloadRefreshBtn")?.addEventListener("click",()=>loadUnloadData(true));
+$("unloadDate")?.addEventListener("change",()=>loadUnloadData(false));
+["unloadDriver","unloadDest","unloadKeyword"].forEach(id=>$(id)?.addEventListener("input",renderUnload));
+$("unloadOnlyPending")?.addEventListener("change",renderUnload);
+$("unloadTodayBtn")?.addEventListener("click",()=>{if($("unloadDate"))$("unloadDate").value=todayStr();loadUnloadData(false)});
+$("unloadYesterdayBtn")?.addEventListener("click",()=>{if($("unloadDate")){const dt=new Date();dt.setDate(dt.getDate()-1);$("unloadDate").value=`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;}loadUnloadData(false)});
+$("unloadAllDateBtn")?.addEventListener("click",()=>{if($("unloadDate"))$("unloadDate").value="";renderUnload()});
+$("unloadClearBtn")?.addEventListener("click",()=>{["unloadDate","unloadDriver","unloadDest","unloadKeyword"].forEach(id=>{if($(id))$(id).value=""});if($("unloadOnlyPending"))$("unloadOnlyPending").checked=false;renderUnload()});
 function renderDeliveryPrint(){const entries=deliveryEntries();$("deliveryPrintTable").innerHTML=table(["日付","需要家","工事名","納入先・訪問先","角重量","備考"],entries.map(x=>x.memo!==undefined?`<tr><td colspan="6">${esc(x.memo)}</td></tr>`:`<tr><td>${esc(x.date||"")}</td><td>${esc(x.customer||"")}</td><td>${esc(x.job||"")}</td><td>${esc(x.destination||"")}</td><td>${x.type==="list"?fmt(x.weight)+" kg":""}</td><td>${esc(x.note||"")}</td></tr>`))}
 
 /* ===== 切断加工時間 ===== */
@@ -2161,11 +2433,11 @@ $("resetBtn").onclick=()=>{
  const d=new Date(),p2=n=>String(n).padStart(2,"0"),fname=`factory-link-backup-${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.json`;
  try{downloadBackup(fname)}catch(err){$("resetMsg").textContent="バックアップの書き出しに失敗したため、消去を中止しました。";return}
  setTimeout(()=>{lists=[];deliveryBoard=[];deliveryEvents=[];deliveryMeta={};stageBoard={};persistDelivery();persistStageBoard();save();$("resetMsg").textContent=`全データを消去しました。消去前のバックアップを「${fname}」として書き出しています（復元はデータのバックアップの「ファイルを選択」から）。`},700)};
-function renderAll(){updateArchCount();renderStats();renderDash();renderRegister();if($("regEditLogTable"))renderEditLogs();renderProd();renderLoad();renderPlan();renderStages();if($("deliveryBoardTable"))renderDeliveryBoard();if($("deliverySearchResults"))renderDeliverySearch();if($("reportBody"))renderReport();paginateAll()}
+function renderAll(){updateArchCount();renderStats();renderDash();renderRegister();if($("regEditLogTable"))renderEditLogs();renderProd();renderLoad();renderUnload();renderPlan();renderStages();if($("deliveryBoardTable"))renderDeliveryBoard();if($("deliverySearchResults"))renderDeliverySearch();if($("reportBody"))renderReport();paginateAll()}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   if(window.Sync && window.Sync.switchTab){
     window.Sync.switchTab(b.dataset.page);
-  }document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id===b.dataset.page));document.body.classList.toggle("on-stage",String(b.dataset.page).startsWith("stage-")||b.dataset.page==="delivery");if(b.dataset.page==="plan")renderPlan();if(b.dataset.page==="report")renderReport();if(b.dataset.page==="delivery-search")loadDeliverySearch();if(["stage-cut","stage-bandsaw","stage-kiri","stage-shot","stage-bevel","stage-bend"].includes(b.dataset.page))renderStages()});
+  }document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id===b.dataset.page));document.body.classList.toggle("on-stage",String(b.dataset.page).startsWith("stage-")||b.dataset.page==="delivery");if(b.dataset.page==="plan")renderPlan();if(b.dataset.page==="report")renderReport();if(b.dataset.page==="unloading")loadUnloadData(false);if(b.dataset.page==="delivery-search")loadDeliverySearch();if(["stage-cut","stage-bandsaw","stage-kiri","stage-shot","stage-bevel","stage-bend"].includes(b.dataset.page))renderStages()});
 const today=new Date();const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;const monthLater=new Date(today);monthLater.setMonth(monthLater.getMonth()+1);$("planStart").value=dateStr(today);$("planEnd").value=dateStr(monthLater);
 /* ===== 日報 ===== */
 function reportAllLists(){
