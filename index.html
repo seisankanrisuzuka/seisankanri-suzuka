@@ -459,8 +459,8 @@ body.on-stage .arch-toggle span{display:none}
 .el-who{font-weight:700;color:#0f172a}
 .el-who small{display:block;font-weight:400;color:#64748b;font-size:10.5px}
 </style>
-  <script src="firebase-config.js?v=20261210b"></script>
-  <script src="sync.js?v=20261210b"></script>
+  <script src="firebase-config.js?v=20261210c"></script>
+  <script src="sync.js?v=20261210c"></script>
 </head>
 <body>
 <header><div><h1>生産管理システム</h1></div></header>
@@ -520,6 +520,20 @@ body.on-stage .arch-toggle span{display:none}
 <div class="panel"><h2>登録済みリスト</h2><p class="help">ここでは内容の確認と削除ができます。工程状況の更新は「工程管理」タブで行います。</p>
 <div class="row no-print"><div class="field"><label>キーワード検索</label><input id="regSearch" placeholder="工程番号・工事名・需要家・納入先・備考（スペースで複数指定）"></div><div class="field"><label>納期（開始日）</label><input id="regDueStart" type="date"></div><div class="field"><label>納期（終了日）</label><input id="regDueEnd" type="date"></div></div>
 <div class="btn-bar no-print"><button class="btn secondary" type="button" id="regClearBtn">検索を解除</button></div><div id="regCount" class="help" style="margin:6px 0"></div>
+<div id="legacyPlasmaBanner" class="no-print" style="display:none;margin:8px 0;padding:10px 12px;background:#eff6ff;border:1px solid #93c5fd;border-radius:10px">
+ <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+  <span id="legacyPlasmaText" style="font-size:13px;font-weight:700;color:#1e3a8a"></span>
+  <button type="button" class="btn small secondary" id="legacyPlasmaFilterBtn">対象を表示</button>
+  <select id="bulkPlasmaTarget" style="width:auto;min-width:150px;padding:4px 8px;font-size:13px;font-weight:700">
+   <option value="プラズマ(PP)">プラズマ(PP)</option>
+   <option value="プラズマ(PK)">プラズマ(PK)</option>
+   <option value="プラズマ(亀山)">プラズマ(亀山)</option>
+  </select>
+  <button type="button" class="btn small" id="bulkPlasmaApplyBtn">一括変更</button>
+ </div>
+ <div id="bulkPlasmaMsg" class="help" style="margin:4px 0 0;color:#1e40af">※先に「キーワード検索」や「納期」で絞り込むと、絞り込んだ対象だけを一括変更できます。</div>
+</div>
+<div id="regBulkDoneMsg" class="no-print" style="display:none;margin:8px 0;padding:8px 12px;background:#f0fdf4;border:1px solid #86efac;border-radius:8px;font-size:12.5px;font-weight:700;color:#166534"></div>
 <div id="registerTable" class="tablewrap"></div></div>
 <details class="panel no-print" id="regEditLogPanel"><summary style="cursor:pointer;font-weight:700;font-size:15px">修正履歴ログ <span id="regEditLogSummaryCount" class="help" style="font-weight:400;margin-left:6px"></span></summary><p class="help" style="margin:8px 0">「登録済みリスト」の「修正」から内容を実際に変更した場合のみ、いつ・誰が・何を修正したかを記録します（変更がない場合は記録しません）。</p>
 <div id="regEditLogWarn" class="alert" style="display:none;margin-bottom:8px"></div>
@@ -875,8 +889,42 @@ $("stats").innerHTML=[["登録リスト",lists.length],["製造中",active],["�
 function createdMs(l){const v=l?.createdAt;if(!v)return 0;if(typeof v==="number")return Number.isFinite(v)?v:0;if(typeof v.toMillis==="function")return v.toMillis();if(typeof v.seconds==="number")return v.seconds*1000;const t=Date.parse(String(v));return Number.isFinite(t)?t:0}
 function renderDash(){let f=$("dashFilter").value,q=$("dashSearch").value.toLowerCase();let data=activeLists().filter(l=>{if(q&&!`${l.serial} ${l.job} ${l.destination} ${l.customer||""} ${dueLabel(l)}`.toLowerCase().includes(q))return false;if(f==="production"&&allDone(l))return false;if(f==="loading"&&!(l.piles!=null&&loaded(l)<totalPiles(l)&&loaded(l)>0))return false;if(f==="undelivered"&&l.delivered)return false;if(f==="delivered"&&!l.delivered)return false;return true}).sort((a,b)=>String(dueStart(a)||"9999-99-99").localeCompare(String(dueStart(b)||"9999-99-99"))||String(dueEnd(a)||"9999-99-99").localeCompare(String(dueEnd(b)||"9999-99-99"))||String(a.serial||"").localeCompare(String(b.serial||""),undefined,{numeric:true}));$("dashTable").innerHTML=table(["工程番号","納期・工事名","需要家","納入先","切断方法","角重量合計 / 枚数","工程進捗","山数・積込","状態"],data.map(l=>`<tr><td><b>${esc(l.serial)}</b></td><td>${esc(dueLabel(l))}<br>${esc(l.job)}</td><td>${esc(l.customer||"－")}</td><td>${esc(l.destination)}</td><td>${esc(cutLabel(l))}</td><td>${fmt(total(l,"weight"))} kg / ${fmt(total(l,"qty"))}枚</td><td><span class="chips-full">${processChips(l)}</span><span class="chips-compact">${processStatusChips(l,true)}</span></td><td>${l.piles==null?"未登録":fmt(l.piles)+"山"} / ${fmt(loaded(l))}山</td><td>${stateLabel(l)}</td></tr>`));paginateTable("dashTable","dash")}
 function registerFilteredLists(){const norm=v=>String(v??"").normalize("NFKC").toLowerCase();const words=norm($("regSearch")?.value||"").split(/\s+/).filter(Boolean);const start=$("regDueStart")?.value||"",end=$("regDueEnd")?.value||"";return lists.filter(l=>{if((start||end)&&!overlapsDue(l,start,end))return false;if(!words.length)return true;const hay=norm(`${l.serial} ${l.job} ${l.customer} ${l.destination} ${l.deliveryNote||""} ${cutLabel(l)} ${dueLabel(l)} ${dueStart(l)} ${dueEnd(l)}`);return words.every(w=>hay.includes(w))}).sort((a,b)=>(createdMs(b)-createdMs(a))||String(b.serial||"").localeCompare(String(a.serial||""),undefined,{numeric:true}))}
-["regSearch","regDueStart","regDueEnd"].forEach(id=>$(id).addEventListener("input",()=>renderRegister()));$("regClearBtn").addEventListener("click",()=>{$("regSearch").value="";$("regDueStart").value="";$("regDueEnd").value="";renderRegister()});
-function renderRegister(){ const regData=registerFilteredLists();$("regCount").textContent=regData.length===lists.length?`全${lists.length}件`:`${regData.length}件 / 全${lists.length}件`; $("registerTable").innerHTML=table(["工程番号","納期","需要家","工事名 / 納入先","切断方法","CSV行数","角重量合計","操作"],regData.map(l=>`<tr><td>${esc(l.serial)}</td><td>${esc(dueLabel(l))}</td><td>${esc(l.customer||"－")}</td><td>${esc(l.job)}<br>${esc(l.destination)}${l.deliveryNote?`<br><span class="help">備考：${esc(l.deliveryNote)}</span>`:""}</td><td>${esc(cutLabel(l))}</td><td>${(l.rows||[]).length}</td><td>${fmt(total(l,"weight"))} kg</td><td><button type="button" class="btn small secondary" data-reg-action="details" data-serial="${esc(l.serial)}">詳細</button> <button type="button" class="btn small" data-reg-action="edit" data-serial="${esc(l.serial)}">修正</button> <button type="button" class="btn small danger" data-reg-action="delete" data-serial="${esc(l.serial)}">削除</button></td></tr>`));paginateTable("registerTable","register")}
+["regSearch","regDueStart","regDueEnd"].forEach(id=>$(id).addEventListener("input",()=>renderRegister()));$("regClearBtn").addEventListener("click",()=>{$("regSearch").value="";$("regDueStart").value="";$("regDueEnd").value="";if($("regBulkDoneMsg"))$("regBulkDoneMsg").style.display="none";renderRegister()});
+function renderLegacyPlasmaBanner(regData){
+ const banner=$("legacyPlasmaBanner");if(!banner)return;
+ const allLegacy=lists.filter(l=>cutMethodOf(l)==="プラズマ");
+ if(!allLegacy.length){banner.style.display="none";return}
+ banner.style.display="block";
+ const visLegacy=(regData||[]).filter(l=>cutMethodOf(l)==="プラズマ");
+ const isSubset=visLegacy.length>0&&visLegacy.length<allLegacy.length;
+ const count=isSubset?visLegacy.length:allLegacy.length;
+ const txt=$("legacyPlasmaText");
+ if(txt)txt.textContent=isSubset?`旧「プラズマ」で登録済みのリストが全${allLegacy.length}件（表示中 ${visLegacy.length}件）あります：`:`旧「プラズマ」で登録済みのリストが ${allLegacy.length}件あります：`;
+ const btn=$("bulkPlasmaApplyBtn");
+ if(btn)btn.textContent=isSubset?`表示中の ${count}件を一括変更`:`一括変更（${count}件）`;
+}
+$("legacyPlasmaFilterBtn")?.addEventListener("click",()=>{if($("regSearch"))$("regSearch").value="プラズマ";if($("regDueStart"))$("regDueStart").value="";if($("regDueEnd"))$("regDueEnd").value="";renderRegister()});
+$("bulkPlasmaApplyBtn")?.addEventListener("click",()=>{
+ const target=$("bulkPlasmaTarget")?.value||"";
+ if(!["プラズマ(PP)","プラズマ(PK)","プラズマ(亀山)"].includes(target))return;
+ const regData=registerFilteredLists();
+ const allLegacy=lists.filter(l=>cutMethodOf(l)==="プラズマ");
+ const visLegacy=regData.filter(l=>cutMethodOf(l)==="プラズマ");
+ const isSubset=visLegacy.length>0&&visLegacy.length<allLegacy.length;
+ const targets=isSubset?visLegacy:allLegacy;
+ if(!targets.length)return;
+ if(!confirm(`${isSubset?"表示中の":""}旧「プラズマ」のリスト ${targets.length}件 の切断方法を「${target}」に一括変更しますか？`))return;
+ targets.forEach(l=>{
+  const beforeCut=String(l.cutMethod||(l.rows||[]).find(r=>r.processType)?.processType||"プラズマ");
+  l.cutMethod=target;
+  (l.rows||[]).forEach(r=>{if(r)r.processType=target;});
+  recordListEditLog(l,[{field:"cutMethod",label:"切断方法",before:beforeCut,after:target}]);
+ });
+ save();
+ const doneEl=$("regBulkDoneMsg");
+ if(doneEl){doneEl.textContent=`${targets.length}件の切断方法を「${target}」に一括変更しました。`;doneEl.style.display="block";}
+});
+function renderRegister(){ const regData=registerFilteredLists();$("regCount").textContent=regData.length===lists.length?`全${lists.length}件`:`${regData.length}件 / 全${lists.length}件`; renderLegacyPlasmaBanner(regData); $("registerTable").innerHTML=table(["工程番号","納期","需要家","工事名 / 納入先","切断方法","CSV行数","角重量合計","操作"],regData.map(l=>`<tr><td>${esc(l.serial)}</td><td>${esc(dueLabel(l))}</td><td>${esc(l.customer||"－")}</td><td>${esc(l.job)}<br>${esc(l.destination)}${l.deliveryNote?`<br><span class="help">備考：${esc(l.deliveryNote)}</span>`:""}</td><td>${esc(cutLabel(l))}</td><td>${(l.rows||[]).length}</td><td>${fmt(total(l,"weight"))} kg</td><td><button type="button" class="btn small secondary" data-reg-action="details" data-serial="${esc(l.serial)}">詳細</button> <button type="button" class="btn small" data-reg-action="edit" data-serial="${esc(l.serial)}">修正</button> <button type="button" class="btn small danger" data-reg-action="delete" data-serial="${esc(l.serial)}">削除</button></td></tr>`));paginateTable("registerTable","register")}
 $("registerTable")?.addEventListener("click",e=>{const btn=e.target?.closest?.("button[data-reg-action]");if(!btn)return;const act=btn.dataset.regAction,s=btn.dataset.serial;if(act==="details")showDetails(s);else if(act==="edit")openEditList(s);else if(act==="delete")deleteList(s);});
 const LIST_EDIT_LOG_KEY="factory_link_list_edit_logs_v1";
 let listEditLogs=(()=>{if(IS_FS_MODE)return [];try{const a=JSON.parse(localStorage.getItem(LIST_EDIT_LOG_KEY)||"[]");return Array.isArray(a)?a:[]}catch(e){return []}})();
