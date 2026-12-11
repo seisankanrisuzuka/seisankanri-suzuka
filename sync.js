@@ -178,10 +178,21 @@ async function makeFirestore(){
   ]);
 
   const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(CFG.firebase);
-  const auth = authMod.getAuth(app);
+  const inIframe = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+  let auth;
+  try {
+    if (inIframe && typeof authMod.initializeAuth === 'function') {
+      const pers = [authMod.browserSessionPersistence, authMod.inMemoryPersistence].filter(Boolean);
+      auth = authMod.initializeAuth(app, pers.length ? { persistence: pers } : {});
+    } else {
+      auth = authMod.getAuth(app);
+    }
+  } catch (e) {
+    auth = authMod.getAuth(app);
+  }
   let db;
   try {
-    if (CFG.persistentCache === false && typeof fsMod.initializeFirestore === 'function' && typeof fsMod.memoryLocalCache === 'function') {
+    if ((CFG.persistentCache === false || inIframe) && typeof fsMod.initializeFirestore === 'function' && typeof fsMod.memoryLocalCache === 'function') {
       db = fsMod.initializeFirestore(app, { localCache: fsMod.memoryLocalCache() });
     } else if (CFG.persistentCache !== false && typeof fsMod.initializeFirestore === 'function' && typeof fsMod.persistentLocalCache === 'function') {
       const localCache = typeof fsMod.persistentMultipleTabManager === 'function'
@@ -193,7 +204,13 @@ async function makeFirestore(){
     }
   } catch (e) {
     console.warn('Firestore cache initialization fallback:', e);
-    db = fsMod.getFirestore(app);
+    try {
+      db = (typeof fsMod.initializeFirestore === 'function' && typeof fsMod.memoryLocalCache === 'function')
+        ? fsMod.initializeFirestore(app, { localCache: fsMod.memoryLocalCache() })
+        : fsMod.getFirestore(app);
+    } catch (e2) {
+      db = fsMod.getFirestore(app);
+    }
   }
 
   const toFsVal = v => (v && v.__ts) ? fsMod.serverTimestamp() : v;
@@ -210,7 +227,20 @@ async function makeFirestore(){
     kind: 'firestore',
     auth: {
       onChange: fn => authMod.onAuthStateChanged(auth, fn),
-      signIn: (email, pw) => authMod.signInWithEmailAndPassword(auth, email, pw),
+      signIn: async (email, pw) => {
+        try {
+          return await authMod.signInWithEmailAndPassword(auth, email, pw);
+        } catch (err) {
+          const code = String((err && err.code) || '');
+          const isStorageErr = code === 'auth/web-storage-unsupported'
+            || /indexeddb|storage|cookie|security/i.test(String((err && err.message) || err));
+          if (isStorageErr && typeof authMod.setPersistence === 'function' && authMod.inMemoryPersistence) {
+            await authMod.setPersistence(auth, authMod.inMemoryPersistence);
+            return await authMod.signInWithEmailAndPassword(auth, email, pw);
+          }
+          throw err;
+        }
+      },
       signOut: () => authMod.signOut(auth),
       changePassword: pw => authMod.updatePassword(auth.currentUser, pw)
     },
@@ -1291,7 +1321,16 @@ async function doLogin(){
     await S.store.auth.signIn(idToEmail(rawId), rawPw);
   } catch(e) {
     console.error('Login error:', e);
-    msg('社員IDまたはパスワードが正しくありません');
+    const code = String((e && e.code) || '');
+    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found' || code === 'auth/invalid-email') {
+      msg('社員IDまたはパスワードが正しくありません');
+    } else if (code === 'auth/too-many-requests') {
+      msg('ログイン試行が多すぎます。しばらく待ってから再度お試しください');
+    } else if (code === 'auth/network-request-failed') {
+      msg('ネットワークエラーでFirebaseに接続できませんでした。通信環境をご確認ください');
+    } else {
+      msg('ログインに失敗しました（' + (code || (e && e.message) || '不明なエラー') + '）');
+    }
   } finally {
     if(btn) btn.disabled = false;
   }
@@ -2133,6 +2172,68 @@ async function purgeCompletedLists(targetsOrSerials){
   return count;
 }
 
+async function resetAllData(){
+  if(!Policy.admin(S.staff)) throw new Error('全データの初期化は管理者のみ実行できます');
+  const st = S.store;
+  if(!st) throw new Error('データベースに接続されていません');
+
+  const targetCols = ['lists', 'events', 'boards', 'reportSummaries', 'listEditLogs', 'auditLogs', 'counters'];
+  const counts = {};
+
+  for(const col of targetCols){
+    let docs = [];
+    try {
+      docs = await st.colGet(col, null);
+    } catch(e) {
+      const msg = String((e && e.message) || e);
+      if(/permission/i.test(msg)){
+        throw new Error(`${col} の取得権限がありません。最新の firestore.rules をFirebaseに反映してください。`);
+      }
+      throw e;
+    }
+    counts[col] = docs.length;
+    for(let i = 0; i < docs.length; i += 20){
+      const chunk = docs.slice(i, i + 20);
+      await st.runTx(async tx => {
+        for(const d of chunk){
+          tx.delete(col, d.id);
+        }
+      });
+    }
+  }
+
+  S.base.lists.clear();
+  S.base.events.clear();
+  S.base.boards.clear();
+  if(S.base.info) S.base.info.clear();
+  S.raw.clear();
+  S.pendingCreate.clear();
+  S.qres = {};
+  S.reportClosedLists.clear();
+  S.reportClosedBases.clear();
+  S.reportLoadedSince = null;
+  S.reportSummaries.clear();
+  S.reportSummaryFetched.clear();
+  S.searchEvents.clear();
+  S.searchEventsSince = null;
+  S.listEditLogs.clear();
+  S.listEditLogsSince = null;
+
+  if(S.B){
+    if(S.B.setLists) S.B.setLists([]);
+    if(S.B.setEvents) S.B.setEvents([]);
+    if(S.B.setMeta) S.B.setMeta({});
+    if(S.B.setStageBoard) S.B.setStageBoard({});
+    if(S.B.setDeliveryBoard) S.B.setDeliveryBoard([]);
+    if(S.B.setListEditLogs) S.B.setListEditLogs([]);
+    if(S.B.clearLocalCache) S.B.clearLocalCache();
+  }
+
+  resync();
+  if(S.B && S.B.renderSoon) S.B.renderSoon();
+  return counts;
+}
+
 /* ====================================================================
    手動バックアップ／復元（管理者のみ・週1回手動運用）
    ==================================================================== */
@@ -2556,6 +2657,7 @@ const Sync = {
   fetchPurgeTargets,
   purgeCompletedLists,
   purgeOldAuditLogs,
+  resetAllData,
   setAuditEnabled(en){ S.enableAudit = !!en; },
   isAuditEnabled(){ return S.enableAudit; },
   async logout(){

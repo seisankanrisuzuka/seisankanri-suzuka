@@ -472,8 +472,8 @@ body.on-stage .arch-toggle span{display:none}
 .edit-part-card input[readonly]{background:#f1f5f9;color:#475569;border-color:#e2e8f0;cursor:default}
 .edit-part-card input.ep-editable{border-color:#93c5fd;background:#fff;font-weight:700}
 </style>
-  <script src="firebase-config.js?v=20261210i"></script>
-  <script src="sync.js?v=20261210i"></script>
+  <script src="firebase-config.js?v=20261211a"></script>
+  <script src="sync.js?v=20261211a"></script>
 </head>
 <body>
 <header><div><h1>生産管理システム</h1></div></header>
@@ -704,7 +704,7 @@ body.on-stage .arch-toggle span{display:none}
   <button class="btn danger" type="button" id="purgeBtn">完了案件の削除を確認</button>
   <div id="purgeMsg" class="help" style="margin-top:8px"></div>
 </div>
-<div class="panel"><h2>データを初期化</h2><p class="help">登録したリスト・積み込み記録・配達表・工程メモを、このブラウザからすべて削除します。押すと確認が出て、「OK」を選ぶと消去の前にバックアップのJSONファイルを自動で書き出します。</p><button class="btn danger" id="resetBtn">すべて削除</button><div id="resetMsg" class="help" style="margin-top:8px"></div></div>
+<div class="panel admin-only" id="resetPanel"><h2>データを初期化（管理者専用）</h2><p class="help">登録した案件リスト（進行中・過去の完了分すべて）・積み込み記録・配達表・工程メモ・日報タブの集計アーカイブ・各種履歴・採番カウンタをすべて削除します。<br>※ <b>社員アカウント/権限・切断速度設定・システム本体は削除されません。</b>「OK」を押すと、消去の前に全データのバックアップJSONファイルを自動で書き出してから初期化を実行します。</p><button class="btn danger" type="button" id="resetBtn">登録データをすべて初期化</button><div id="resetMsg" class="help" style="margin-top:8px"></div></div>
 </section>
 <section id="staff" class="page admin-only">
 <div id="staffBody"></div>
@@ -2499,7 +2499,37 @@ $("purgeBtn").onclick = async () => {
     $("purgeMsg").textContent = "キャンセルしました。";
   };
 };
-$("resetBtn").onclick=()=>{
+$("resetBtn").onclick=async()=>{
+ if(window.Sync&&window.Sync.on&&window.Sync.resetAllData){
+  if(window.Sync.isAdmin&&!window.Sync.isAdmin()){alert("登録データの完全初期化は管理者のみ実行できます。");return}
+  if(!confirm("登録済みの業務データ（案件リスト・過去完了分・日報タブの集計アーカイブ・積み込み・配達表・工程メモ・各種履歴・工程番号採番）をすべて初期化しますか？\n\n※ 社員アカウント/権限・切断速度設定・システム本体は消去されません。\n※ 「OK」を押すと、消去の前に全データのバックアップJSONファイルを自動で書き出してから削除を実行します。\n※ 「キャンセル」を押すと、何も消去しません。")){$("resetMsg").textContent="キャンセルしました。データは消去していません。";return}
+  const btn=$("resetBtn");btn.disabled=true;
+  const d=new Date(),p2=n=>String(n).padStart(2,"0"),fname=`factory-link-backup-before-reset-${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.json`;
+  try{
+   $("resetMsg").textContent="初期化前の全データバックアップを書き出し中...";
+   const backupData=await window.Sync.exportAll();
+   const blob=new Blob([JSON.stringify(backupData,null,2)],{type:"application/json"}),a=document.createElement("a");
+   a.href=URL.createObjectURL(blob);a.download=fname;
+   document.body.appendChild(a);a.click();
+   setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},1500);
+  }catch(err){
+   $("resetMsg").textContent="バックアップの書き出しに失敗したため、初期化を中止しました："+((err&&err.message)||err);
+   btn.disabled=false;
+   return;
+  }
+  try{
+   $("resetMsg").textContent="クラウド上の登録データ・日報アーカイブを削除中...";
+   const counts=await window.Sync.resetAllData();
+   lists=[];deliveryBoard=[];deliveryEvents=[];deliveryMeta={};stageBoard={};listEditLogs=[];
+   renderAll();updatePurgeCount();try{updateExportCsvCount()}catch(e){}
+   $("resetMsg").textContent=`登録データをすべて初期化しました（案件 ${counts.lists||0}件・日報アーカイブ ${counts.reportSummaries||0}件・配送イベント ${counts.events||0}件・メモ ${counts.boards||0}件を削除）。社員情報・設定・システム本体は保持されています。消去前のバックアップ「${fname}」を保存しました。`;
+  }catch(err){
+   $("resetMsg").textContent="初期化中にエラーが発生しました："+((err&&err.message)||err);
+  }finally{
+   btn.disabled=false;
+  }
+  return;
+ }
  if(!confirm("本当に全データを消去しますか？\n\n「OK」を押すと、消去の前にバックアップのJSONファイルを自動で書き出し、そのあと登録リスト・積み込み記録・配達表・工程メモをすべて消去します。\n「キャンセル」を押すと、何も消去しません。")){$("resetMsg").textContent="キャンセルしました。データは消去していません。";return}
  const d=new Date(),p2=n=>String(n).padStart(2,"0"),fname=`factory-link-backup-${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.json`;
  try{downloadBackup(fname)}catch(err){$("resetMsg").textContent="バックアップの書き出しに失敗したため、消去を中止しました。";return}
