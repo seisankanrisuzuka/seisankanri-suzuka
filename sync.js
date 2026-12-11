@@ -96,7 +96,7 @@ const TAB_IDS = ALL_BUSINESS_TABS.map(t => t.id);
 const FIELD_GROUP = {};
 ['serial','sourceFile','due','dueStart','dueEnd','deliveryMethod','cutMethod','fullyOutsourced','job','customer','destination','processes','rows','processOrder','holeCount','holeDiameters','createdAt','delivered'].forEach(k => FIELD_GROUP[k] = 'info');
 FIELD_GROUP.deliveryNote = 'note';
-['processStatus','processDates','processDoneDates','processCompleted','processStarted','processNotes'].forEach(k => FIELD_GROUP[k] = 'progress');
+['processStatus','processDates','processDoneDates','processCompleted','processCompletedBy','processStarted','processNotes'].forEach(k => FIELD_GROUP[k] = 'progress');
 ['piles','pileItems','loads','pileCount','pileMap'].forEach(k => FIELD_GROUP[k] = 'piles');
 FIELD_GROUP.deliveryInfo = 'delivery';
 const DERIVED = ['isOpen','closedDay'], STAMP = ['version','updatedAt','updatedBy','createdBy'], DELF = ['deleted','deletedAt','deletedBy'];
