@@ -5,7 +5,7 @@
         ③同時編集・競合防止 (バージョン厳格照合・自動マージ禁止・強制上書き禁止)
         ④タブ別リアルタイム同期 (無料枠優先・開いているタブのみ購読)
         ⑤不要データ・履歴整理 (操作履歴の自動記録停止・削除済みゴミ箱/古い修正履歴の一括整理)
-        ⑥完了案件の90日経過後削除 (管理者専用・事前バックアップ対応)
+        ⑥完了案件の60日経過後削除 (管理者専用・事前バックアップ対応)
         ⑦手動バックアップ・復元 (週1回・読取節約版)
    Firebase SDK: v13.2.0 (統一)
    ===================================================================== */
@@ -1212,7 +1212,7 @@ function switchTab(tabId){
     return;
   }
 
-  // 7. 配送検索タブ（直近90日の完了案件・イベントをオンデマンド読込）
+  // 7. 配送検索タブ（直近60日の完了案件・イベントをオンデマンド読込）
   if(tabId === 'delivery-search'){
     if(!S.listUnsubs.length) startLists();
     if(!S.tabSubs.has('delivery') && !S.tabSubs.has('delivery-search')){
@@ -1889,7 +1889,7 @@ async function purgeOldAuditLogs(){
 
 async function purgeOldEditLogs(days){
   if(!Policy.admin(S.staff)) throw new Error('管理者のみ実行できます');
-  const n = Math.max(1, parseInt(days, 10) || 90);
+  const n = Math.max(1, parseInt(days, 10) || 60);
   const d = new Date();
   d.setDate(d.getDate() - n);
   d.setHours(0, 0, 0, 0);
@@ -2359,9 +2359,9 @@ async function ensureDeliverySearchRange(start, end, forceRefresh = false){
   if(!S.store || !S.staff) return;
   const tday = today();
   let s = start, e = end;
-  if(!s && !e){ s = repMinusDays(tday, 90); e = tday; }
+  if(!s && !e){ s = repMinusDays(tday, 60); e = tday; }
   else if(s && !e){ e = tday >= s ? tday : s; }
-  else if(!s && e){ s = repMinusDays(e, 90); }
+  else if(!s && e){ s = repMinusDays(e, 60); }
   if(s > e){ const tmp = s; s = e; e = tmp; }
   await ensureReportRange(s, e, !!forceRefresh, true);
   const cutoff60 = repMinusDays(tday, 60);
@@ -2383,11 +2383,11 @@ async function ensureDeliverySearchRange(start, end, forceRefresh = false){
 }
 
 /* ====================================================================
-   完了案件の削除（90日経過後・管理者専用・事前バックアップ対応）
+   完了案件の削除（60日経過後・管理者専用・事前バックアップ対応）
    ==================================================================== */
 async function fetchPurgeTargets(days){
   if(!Policy.admin(S.staff)) throw new Error('管理者のみ実行できます');
-  const n = Math.max(1, parseInt(days, 10) || 90);
+  const n = Math.max(1, parseInt(days, 10) || 60);
   const d = new Date(); d.setDate(d.getDate() - n);
   const lim = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   const docs = await S.store.colGet('lists', [

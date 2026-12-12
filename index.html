@@ -586,7 +586,7 @@ body.on-stage .arch-toggle span{display:none}
 <section id="unloading" class="page">
 <div class="panel no-print">
   <h2>荷下ろし対象を検索（配達のみ）</h2>
-  <p class="help">配送方法が「配達」で積み込み済みの山のみ表示します（傭車(宵積み)・引取・宅配便などは表示しません）。読取回数節約のため、初期表示では本日分＋過去の完了分から最新50件のみを読み込みます。さらに過去を探す場合は「さらに過去50件を読み込む（最大60日前まで）」または「積み込んだ日付」指定をご利用ください。</p>
+  <p class="help">配送方法が「配達」で積み込み済みの山のみ表示します（傭車(宵積み)・引取・宅配便などは表示しません）。<b>荷下ろし済みになって1日経過（翌日以降）した案件は初期一覧から自動で非表示になります（日付・担当者・納入先・キーワードで検索すると再表示できます）。</b>読取回数節約のため、過去完了分は最新50件ずつ読み込みます。</p>
   <div class="row">
     <div class="field">
       <label for="unloadDate">積み込んだ日付</label>
@@ -681,7 +681,7 @@ body.on-stage .arch-toggle span{display:none}
 <div class="panel"><h2>切断方法別の合計</h2><p class="help">指定した納期期間内のリストを、切断方法ごとに角重量と枚数で集計します。</p><label class="inline-check" style="display:inline-flex;align-items:center;gap:7px;margin:8px 0 12px"><input id="planCutExcludeDone" type="checkbox" onchange="renderPlan()"> 切断完了を除く</label><div id="planCutSummary"></div></div>
 <div class="panel" id="planCutTimePanel"><h2>切断加工時間（切断予定日ごと）</h2>
 <div class="alert" style="margin:6px 0 10px"><b>※ 表示時間は切断時間のみです。片付け、板出し時間は含みません。</b></div>
-<p class="help">切断予定日は、工程管理で入力した「切断」の作業日です。各部品の「切断長 × 個数 ÷ 切断速度」を、材質・板厚ごとに分けて集計します（切断長はm単位の値をそのまま使います。表の「速度」の単位はm/minです）。指定した納期期間内のリストが対象です。<br><b>※切断時間はプラズマの切断速度をもとに算出しています。</b></p>
+<p class="help">切断予定日は、工程管理で入力した「切断」の作業日です。各部品の「切断長 × 個数 ÷ 切断速度」を、材質・板厚ごとに分けて集計します（切断長はm単位の値をそのまま使います。表の「速度」の単位はm/minです）。指定した納期期間内のリストが対象です。<br><b>※切断時間の自動計算は、現時点ではプラズマ（プラズマの切断速度）のみ対応しています。</b></p>
 <div class="row no-print"><div class="field"><label>切断方法で絞り込み</label><select id="planTimeCut" onchange="renderPlan()"><option value="">すべて</option><option>ガス</option><option>プラズマ(PP)</option><option>プラズマ(PK)</option><option>プラズマ(亀山)</option><option>レーザー</option><option>シャーリング</option><option>バンドソー</option><option>外注</option><option>未指定</option></select></div></div>
 <label class="inline-check" style="display:inline-flex;align-items:center;gap:7px;margin:4px 0 10px"><input id="planTimeExcludeDone" type="checkbox" onchange="renderPlan()"> 切断完了を除く</label>
 <div id="planCutTime"></div></div>
@@ -706,15 +706,15 @@ body.on-stage .arch-toggle span{display:none}
   <hr style="border:0;border-top:1px solid #e2e8f0;margin:12px 0">
   <p class="help" style="margin-bottom:6px">「リスト登録」タブの修正履歴ログは削除しない限り無期限で保存されます。古い履歴が溜まった場合は指定日数より前の分を整理できます。</p>
   <div class="row" style="align-items:flex-end;gap:8px">
-    <div class="field" style="max-width:180px"><label>経過日数（日以上前）</label><input id="purgeEditLogDays" type="number" min="1" step="1" value="90"></div>
+    <div class="field" style="max-width:180px"><label>経過日数（日以上前）</label><input id="purgeEditLogDays" type="number" min="1" step="1" value="60"></div>
     <button class="btn secondary small" type="button" id="purgeEditLogsBtn" style="flex:0 0 auto;white-space:nowrap">古い修正履歴を削除</button>
   </div>
   <div id="purgeEditLogMsg" class="help" style="margin-top:4px"></div>
 </div>
 <div class="panel">
-  <h2>完了案件の削除（90日経過後・管理者専用）</h2>
+  <h2>完了案件の削除（60日経過後・管理者専用）</h2>
   <p class="help">全工程・積み込みが完了してから指定した日数が経過したリストを削除します。削除前に対象一覧の確認およびJSONバックアップが可能です。（未完了案件や完了日のない案件は絶対に削除されません。）</p>
-  <div class="row"><div class="field"><label>完了から経過日数（日以上）</label><input id="purgeDays" type="number" min="1" step="1" value="90"></div></div>
+  <div class="row"><div class="field"><label>完了から経過日数（日以上）</label><input id="purgeDays" type="number" min="1" step="1" value="60"></div></div>
   <div id="purgeCount" class="help" style="margin:6px 0"></div>
   <button class="btn danger" type="button" id="purgeBtn">完了案件の削除を確認</button>
   <div id="purgeMsg" class="help" style="margin-top:8px"></div>
@@ -1168,14 +1168,23 @@ function unloadPileMatches(l,p,dateVal,drvWords){
   return true;
  });
 }
-function unloadFilteredLists(){
+function unloadCompleteDayOf(l,loadedPiles){
+ if(!loadedPiles||!loadedPiles.length||loadedPiles.some(p=>!p.unloaded))return null;
+ let last="";
+ loadedPiles.forEach(p=>{const d=dayOfAt(p.unloadedAt);if(d&&d>last)last=d;});
+ return last||l.closedDay||"0000-00-00";
+}
+function unloadFilteredLists(withMeta=false){
  const dateVal=$("unloadDate")?.value||"";
  const drvWords=unloadNorm($("unloadDriver")?.value||"").split(/\s+/).filter(Boolean);
  const destWords=unloadNorm($("unloadDest")?.value||"").split(/\s+/).filter(Boolean);
  const kwWords=unloadNorm($("unloadKeyword")?.value||"").split(/\s+/).filter(Boolean);
  const onlyPending=!!$("unloadOnlyPending")?.checked;
  const hasPileFilter=!!(dateVal||drvWords.length);
+ const hasSearch=!!(dateVal||drvWords.length||destWords.length||kwWords.length);
+ const tday=todayStr();
  const items=[];
+ let hiddenOldDoneCount=0;
  unloadSourceLists().forEach(l=>{
   if(String(l.deliveryMethod||"").trim()!=="配達")return;
   const loadedPiles=(l.pileItems||[]).filter(p=>p.loaded&&!p.retired).sort((a,b)=>num(a.no)-num(b.no)||String(a.id||"").localeCompare(String(b.id||""),undefined,{numeric:true}));
@@ -1196,6 +1205,10 @@ function unloadFilteredLists(){
   const doneCount=loadedPiles.filter(p=>p.unloaded).length;
   const pendingCount=loadedPiles.length-doneCount;
   if(onlyPending&&pendingCount===0)return;
+  if(!hasSearch&&pendingCount===0){
+   const uDoneDay=unloadCompleteDayOf(l,loadedPiles);
+   if(uDoneDay&&uDoneDay<tday){hiddenOldDoneCount++;return;}
+  }
   const matchedIds=new Set(matchedPiles.map(p=>p.id));
   items.push({l,loadedPiles,matchedIds,hasPileFilter,doneCount,pendingCount});
  });
@@ -1206,7 +1219,7 @@ function unloadFilteredLists(){
    ||String(a.l.destination||"").localeCompare(String(b.l.destination||""),"ja",{numeric:true})
    ||String(a.l.serial||"").localeCompare(String(b.l.serial||""),undefined,{numeric:true});
  });
- return items;
+ return withMeta?{items,hiddenOldDoneCount,hasSearch}:items;
 }
 function persistUnloadList(l,inActive){
  if(inActive){save();return}
@@ -1353,14 +1366,15 @@ function renderUnload(){
  refreshUnloadDriverOptions();
  renderUnloadUndoBar();
  const kwWords=searchWordsOf($("unloadKeyword")?.value||"");
- const items=unloadFilteredLists();
+ const {items,hiddenOldDoneCount,hasSearch}=unloadFilteredLists(true);
  const totalPilesAll=items.reduce((a,x)=>a+x.loadedPiles.length,0);
  const donePilesAll=items.reduce((a,x)=>a+x.doneCount,0);
  const cntEl=$("unloadCount");
  if(cntEl){
+  const hiddenNote=(!hasSearch&&hiddenOldDoneCount>0)?`（荷下ろし済みから1日経過した${hiddenOldDoneCount}件は非表示中／検索すると表示されます）`:"";
   cntEl.textContent=items.length
-   ?`対象：${items.length}件（全${totalPilesAll}山中 ${donePilesAll}山 荷下ろし済 ／ 残り ${totalPilesAll-donePilesAll}山）`
-   :"該当する「配達」の積込済みリストはありません";
+   ?`対象：${items.length}件（全${totalPilesAll}山中 ${donePilesAll}山 荷下ろし済 ／ 残り ${totalPilesAll-donePilesAll}山）${hiddenNote}`
+   :(hiddenOldDoneCount>0?"未荷下ろし・本日の荷下ろし案件はありません"+hiddenNote:"該当する「配達」の積込済みリストはありません");
  }
  el.innerHTML=table(["納入先・工事情報","工程番号（枝番付き）荷下ろしチェック","荷下ろし状況"],items.map(({l,loadedPiles,matchedIds,hasPileFilter,doneCount,pendingCount})=>{
   const noteTxt=l.deliveryNote!==undefined?l.deliveryNote:longSizeNote(l);
@@ -2522,7 +2536,7 @@ $("importFile").onchange=async e=>{const input=e.target,f=input.files[0];if(!f)r
 
 $("showArchived").checked=showArchived;$("showArchived").addEventListener("change",()=>{showArchived=$("showArchived").checked;try{localStorage.setItem(SHOW_ARCH_KEY,showArchived?"1":"0")}catch(e){}renderAll()});
 function purgeTargets(){
-  const n = Math.max(1, parseInt($("purgeDays").value, 10) || 90);
+  const n = Math.max(1, parseInt($("purgeDays").value, 10) || 60);
   const d = new Date(); d.setDate(d.getDate() - n);
   const lim = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
   return lists.filter(l => {
@@ -2536,7 +2550,7 @@ function purgeTargets(){
 }
 function updatePurgeCount(){
   try{
-    const n = Math.max(1, parseInt($("purgeDays").value, 10) || 90);
+    const n = Math.max(1, parseInt($("purgeDays").value, 10) || 60);
     if(window.Sync && window.Sync.on && window.Sync.fetchPurgeTargets){
       $("purgeCount").textContent = `「完了案件の削除を確認」を押すと、完了から${n}日以上経過した対象をクラウドから検索します（削除前に日報・グラフ用の月別集計を自動保存します）。`;
     } else {
@@ -2571,7 +2585,7 @@ if($("cleanupTrashBtn")){
 if($("purgeEditLogsBtn")){
   $("purgeEditLogsBtn").onclick = async () => {
     if(!(window.Sync && window.Sync.purgeOldEditLogs)) return;
-    const days = Math.max(1, parseInt($("purgeEditLogDays")?.value, 10) || 90);
+    const days = Math.max(1, parseInt($("purgeEditLogDays")?.value, 10) || 60);
     const btn = $("purgeEditLogsBtn");
     const msg = $("purgeEditLogMsg");
     btn.disabled = true;
@@ -2591,7 +2605,7 @@ $("purgeBtn").onclick = async () => {
     alert("完了案件の削除は管理者のみ実行できます。");
     return;
   }
-  const days = Math.max(1, parseInt($("purgeDays").value, 10) || 90);
+  const days = Math.max(1, parseInt($("purgeDays").value, 10) || 60);
   let t = [];
   if(window.Sync && window.Sync.on && window.Sync.fetchPurgeTargets){
     $("purgeMsg").textContent = "クラウドから削除対象を検索中...";
@@ -2627,7 +2641,7 @@ $("purgeBtn").onclick = async () => {
     <div style="background:#fff;border-radius:14px;padding:24px;width:min(94vw,620px);max-height:85vh;overflow-y:auto;box-shadow:0 20px 45px rgba(0,0,0,.3);box-sizing:border-box">
       <h3 style="margin:0 0 8px;font-size:18px;color:#991b1b">⚠️ 完了案件の削除（最終確認）</h3>
       <p style="margin:0 0 12px;font-size:13px;color:#475569">
-        完了から ${Math.max(1,parseInt($("purgeDays").value,10)||90)} 日以上経過した完了案件 <b>${t.length}件</b> を削除します。<br>
+        完了から ${Math.max(1,parseInt($("purgeDays").value,10)||60)} 日以上経過した完了案件 <b>${t.length}件</b> を削除します。<br>
         ※ 未完了案件や完了日のない案件は厳格に除外されています。
       </p>
       <div style="max-height:200px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:14px">
