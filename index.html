@@ -315,8 +315,8 @@ body.on-stage .arch-toggle span{display:none}
 .pr-line .pr-date{flex:0 0 auto;width:132px;min-width:0;padding:3px 6px;font-size:12px;margin:0}
 .pr-line .state-buttons{margin:0}
 .pr-line .state-buttons .btn{padding:3px 6px;font-size:10.5px;line-height:1.2}
-.pr-done-by{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;background:#dcfce7;border:1px solid #86efac;color:#166534;font-size:11px;font-weight:700;white-space:nowrap}
-.st-done-by{display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;background:#dcfce7;border:1px solid #86efac;color:#166534;font-size:10.5px;font-weight:700;white-space:nowrap;margin-left:4px;vertical-align:middle}
+.pr-done-by{display:inline-block;color:var(--muted);font-size:11px;font-weight:400;white-space:nowrap}
+.st-done-by{display:inline-block;color:var(--muted);font-size:11px;font-weight:400;white-space:nowrap;margin-left:5px;vertical-align:middle}
 #prodTable td.pr-pile .stage-actions{margin:2px 0 0}
 @media(max-width:760px){
  #prodTable table{display:block}
@@ -546,7 +546,7 @@ body.on-stage .arch-toggle span{display:none}
 <div class="row no-print"><div class="field"><label>キーワード検索</label><input id="regSearch" placeholder="工程番号・工事名・需要家・納入先・部品名・備考（スペースで複数指定）"></div><div class="field"><label>納期（開始日）</label><input id="regDueStart" type="date"></div><div class="field"><label>納期（終了日）</label><input id="regDueEnd" type="date"></div></div>
 <div class="btn-bar no-print"><button class="btn secondary" type="button" id="regClearBtn">検索を解除</button></div><div id="regCount" class="help" style="margin:6px 0"></div>
 <div id="registerTable" class="tablewrap"></div></div>
-<details class="panel no-print" id="regEditLogPanel"><summary style="cursor:pointer;font-weight:700;font-size:15px">修正履歴ログ <span id="regEditLogSummaryCount" class="help" style="font-weight:400;margin-left:6px"></span></summary><p class="help" style="margin:8px 0">「登録済みリスト」の「修正」から内容を実際に変更した場合のみ、いつ・誰が・何を修正したかを記録します（変更がない場合は記録しません）。</p>
+<details class="panel no-print" id="regEditLogPanel"><summary style="cursor:pointer;font-weight:700;font-size:15px">修正履歴ログ <span id="regEditLogSummaryCount" class="help" style="font-weight:400;margin-left:6px"></span></summary><p class="help" style="margin:8px 0">「登録済みリスト」の「修正」から内容を実際に変更した場合のみ、いつ・誰が・何を修正したかを記録します（変更がない場合は記録しません）。初期表示では直近14日分を読み込み、開始日を指定すると過去の履歴も検索できます。「データ管理」タブから古い履歴を削除しない限り保存され続けます。</p>
 <div id="regEditLogWarn" class="alert" style="display:none;margin-bottom:8px"></div>
 <div class="row no-print"><div class="field"><label>キーワード検索</label><input id="regEditLogSearch" placeholder="工程番号・修正者・工事名・修正項目など（スペースで複数指定）"></div><div class="field"><label>修正日（開始日）</label><input id="regEditLogStart" type="date"></div><div class="field"><label>修正日（終了日）</label><input id="regEditLogEnd" type="date"></div></div>
 <div class="btn-bar no-print"><button class="btn small secondary" type="button" id="regEditLogClearBtn">検索を解除</button></div>
@@ -586,7 +586,7 @@ body.on-stage .arch-toggle span{display:none}
 <section id="unloading" class="page">
 <div class="panel no-print">
   <h2>荷下ろし対象を検索（配達のみ）</h2>
-  <p class="help">配送方法が「配達」で積み込み済みの山のみ表示します（傭車(宵積み)・引取・宅配便などは表示しません）。積み込んだ日付・積込み担当者名・納入先・キーワードで一覧を出し、荷下ろしした山の工程番号（枝番付き）をチェックしてください。</p>
+  <p class="help">配送方法が「配達」で積み込み済みの山のみ表示します（傭車(宵積み)・引取・宅配便などは表示しません）。読取回数節約のため、初期表示では本日分＋過去の完了分から最新50件のみを読み込みます。さらに過去を探す場合は「さらに過去50件を読み込む（最大60日前まで）」または「積み込んだ日付」指定をご利用ください。</p>
   <div class="row">
     <div class="field">
       <label for="unloadDate">積み込んだ日付</label>
@@ -624,7 +624,7 @@ body.on-stage .arch-toggle span{display:none}
   <div id="unloadStatus" class="help" style="margin-top:6px"></div>
   <div id="unloadCount" class="help" style="margin-top:4px"></div>
 </div>
-<div class="panel"><h2>荷下ろし一覧（配達のみ）</h2><div id="unloadUndoBar" class="unload-undo-bar no-print"></div><div id="unloadTable" class="tablewrap"></div></div>
+<div class="panel"><h2>荷下ろし一覧（配達のみ）</h2><div id="unloadUndoBar" class="unload-undo-bar no-print"></div><div id="unloadTable" class="tablewrap"></div><div id="unloadMoreWrap" class="no-print" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn secondary" id="unloadLoadMoreBtn" style="display:none">さらに過去50件を読み込む（最大60日前まで）</button><span id="unloadMoreInfo" class="help"></span></div></div>
 </section>
 <section id="delivery" class="page">
 <div class="panel" id="deliveryBoardPanel"><h2>配達表</h2><p class="help">通常案件は「備考」「登録番号」「伝票番号」を編集できます（配送イベントは日付・配送方法・各項目・削除が可能）。行の順番・メモは配達表専用で保存されます。</p><div class="stage-toolbar no-print"><button class="btn small" id="addDeliveryMemoBtn">メモ行を追加</button><label style="display:inline-flex;align-items:center;gap:4px;margin:0;font-size:11px;font-weight:700;color:#334155">日付<input type="date" id="deliveryTitleDate" style="width:auto;padding:3px 6px;font-size:11px"></label><label style="display:inline-flex;align-items:center;gap:4px;margin:0;font-size:11px;font-weight:700;color:#334155">拠点<select id="deliveryTitleSite" style="width:auto;padding:3px 6px;font-size:11px"><option value="本社">本社</option><option value="亀山">亀山</option></select></label><label class="inline-check" style="display:inline-flex;align-items:center;gap:4px;margin:0;font-size:11px;font-weight:700;color:#334155;cursor:pointer"><input type="checkbox" id="deliveryHideLoadedToday" style="width:auto;margin:0"> 今日積込完了も非表示</label><span class="dl-zoom-bar" title="配達表の拡大・縮小（スマホでは2本指ピンチでも拡大・縮小できます）"><button type="button" class="btn small secondary" id="dlZoomOutBtn" aria-label="縮小">－</button><button type="button" class="btn small secondary" id="dlZoomResetBtn" title="タップで100%に戻す">100%</button><button type="button" class="btn small secondary" id="dlZoomInBtn" aria-label="拡大">＋</button><button type="button" class="btn small secondary" id="dlZoomFitBtn" title="画面幅に全体を合わせる">全体</button></span><button class="btn small secondary" id="printDeliveryBtn">配達表を印刷</button><button class="btn small teal" id="exportDeliveryXlsxBtn">配達表をエクセル出力</button><span id="deliveryXlsxMsg" class="help"></span><span class="help dl-legend">製造状況：灰＝未開始 青＝開始 緑＝完了（切断・バンドソー・キリ穴・ショット・開先・曲げ）</span></div><div id="deliveryMethodFilterBar" class="dl-method-bar no-print"></div><div id="deliveryBoardTable" class="tablewrap"></div></div>
@@ -693,20 +693,23 @@ body.on-stage .arch-toggle span{display:none}
 <div class="panel"><h2>材質・板厚ごとの角重量</h2><p class="help">指定した納期期間内の部材を、材質と板厚ごとに集計します。重量は個数×角重量です。</p><label class="inline-check" style="display:inline-flex;align-items:center;gap:7px;margin:8px 0 12px"><input id="planExcludeCutDone" type="checkbox" onchange="renderPlan()"> 切断完了を除く</label><div id="planMaterialSummary"></div></div>
 </section>
 <section id="settings" class="page">
-<div class="panel"><h2>データのバックアップ</h2><div class="row"><button class="btn" id="exportBtn">JSONを書き出す</button><div class="field"><label>バックアップJSONを読み込む</label><button class="btn secondary" type="button" id="importPickBtn" style="width:100%">ファイルを選択</button><input id="importFile" type="file" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" tabindex="-1"><div class="help" id="importFileName" style="margin-top:4px"></div></div></div><div id="backupMsg" class="help"></div></div>
+<div class="panel"><h2>データのバックアップ</h2><div class="row"><button class="btn" id="exportBtn">JSONを書き出す</button><div class="field"><label>バックアップJSONを読み込む</label><button class="btn secondary" type="button" id="importPickBtn" style="width:100%">ファイルを選択</button><input id="importFile" type="file" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" tabindex="-1"><div class="help" id="importFileName" style="margin-top:4px"></div></div></div><label class="inline-check" style="display:inline-flex;align-items:center;gap:6px;margin:8px 0 4px;font-size:12.5px"><input type="checkbox" id="exportIncludeEditLogs" style="width:auto"> 修正履歴ログもJSONに含める（読取回数が増えます・通常の復元には不要）</label><div id="backupMsg" class="help"></div></div>
 <div class="panel"><h2>リストのCSV出力</h2><p class="help">登録済みのリストをCSVで書き出します。納期を指定すると、その期間に納期がかかるリストだけを出力します（未入力なら全件）。</p><div class="row"><div class="field"><label>納期（開始日）</label><input id="exportDueStart" type="date"></div><div class="field"><label>納期（終了日）</label><input id="exportDueEnd" type="date"></div></div><div id="exportCsvCount" class="help" style="margin:6px 0"></div><div class="btn-bar"><button class="btn" type="button" id="exportCsvBtn">アプリのリストをCSV出力</button><button class="btn secondary" type="button" id="exportCsvClearBtn">解除</button></div><div id="exportCsvMsg" class="help" style="margin-top:8px"></div></div>
 <div class="panel"><h2>完了済みリストの表示</h2><p class="help">積み込みが全部完了したリスト（外注先から直送は納期終了後、配送イベントはイベント日付経過後）は、翌日から全体状況・工程管理・各工程タブ・積み込み・配達表・生産計画に表示されません（データは消えず、配送検索から確認できます）。チェックを入れると、これらの画面にも表示します。</p><label class="inline-check" style="display:inline-flex;align-items:center;gap:8px;margin:6px 0"><input type="checkbox" id="showArchived" style="width:auto"> 完了済みも表示する</label><div id="archCount" class="help" style="margin-top:4px"></div></div>
 <div class="panel admin-only" id="auditPanel">
-  <h2>操作履歴（監査ログ）の管理</h2>
-  <p class="help">無料枠（Sparkプラン）を優先するため、30日を超えた操作履歴の定期的な一括削除を行えます。</p>
-  <label class="inline-check" style="display:flex;align-items:center;gap:6px;margin:8px 0;font-size:13px">
-    <input type="checkbox" id="auditToggleCheck" checked>
-    <b>操作履歴（監査ログ）を記録する</b>（オフにすると書き込み回数を節約できます）
-  </label>
-  <div style="margin-top:10px">
-    <button class="btn danger small" type="button" id="purgeAuditBtn">30日以上前の操作履歴を一括削除</button>
-    <span id="auditPurgeMsg" class="help" style="margin-left:8px"></span>
+  <h2>不要データ・履歴の整理（無料枠・読取節約）</h2>
+  <p class="help">操作履歴（監査ログ）は画面上に表示先がないため自動記録を停止しました。また、今後の削除はゴミ箱を残さず完全削除します。過去に溜まった操作履歴や旧削除済みデータを一括消去すると、読取回数をさらに減らせます。</p>
+  <div style="margin:8px 0">
+    <button class="btn danger small" type="button" id="cleanupTrashBtn">過去の操作履歴・削除済みデータを一括消去</button>
+    <div id="cleanupTrashMsg" class="help" style="margin-top:4px"></div>
   </div>
+  <hr style="border:0;border-top:1px solid #e2e8f0;margin:12px 0">
+  <p class="help" style="margin-bottom:6px">「リスト登録」タブの修正履歴ログは削除しない限り無期限で保存されます。古い履歴が溜まった場合は指定日数より前の分を整理できます。</p>
+  <div class="row" style="align-items:flex-end;gap:8px">
+    <div class="field" style="max-width:180px"><label>経過日数（日以上前）</label><input id="purgeEditLogDays" type="number" min="1" step="1" value="90"></div>
+    <button class="btn secondary small" type="button" id="purgeEditLogsBtn" style="flex:0 0 auto;white-space:nowrap">古い修正履歴を削除</button>
+  </div>
+  <div id="purgeEditLogMsg" class="help" style="margin-top:4px"></div>
 </div>
 <div class="panel">
   <h2>完了案件の削除（90日経過後・管理者専用）</h2>
@@ -1127,6 +1130,9 @@ function unloadSourceLists(){
  if(window.Sync&&window.Sync.getClosedLists){
   window.Sync.getClosedLists().forEach(l=>{if(l&&l.serial!=null)map.set(String(l.serial),l)});
  }
+ if(window.Sync&&window.Sync.getUnloadClosedLists){
+  window.Sync.getUnloadClosedLists().forEach(l=>{if(l&&l.serial!=null)map.set(String(l.serial),l)});
+ }
  lists.forEach(l=>{if(l&&l.serial!=null)map.set(String(l.serial),l)});
  return [...map.values()];
 }
@@ -1399,17 +1405,33 @@ function renderUnload(){
   </tr>`;
  }));
  paginateTable("unloadTable","unload");
+ const moreBtn=$("unloadLoadMoreBtn"),moreInfo=$("unloadMoreInfo");
+ if(moreBtn||moreInfo){
+  const isFs=!!(window.Sync&&window.Sync.on&&window.Sync.ensureUnloadPage);
+  const loading=!!(isFs&&window.Sync.isUnloadLoading&&window.Sync.isUnloadLoading());
+  const hasMore=!!(isFs&&window.Sync.hasUnloadMore&&window.Sync.hasUnloadMore());
+  const pastCnt=(isFs&&window.Sync.getUnloadClosedLists)?window.Sync.getUnloadClosedLists().length:0;
+  const dateVal=$("unloadDate")?.value||"";
+  if(moreBtn){
+   moreBtn.style.display=(isFs&&hasMore)?"":"none";
+   moreBtn.disabled=loading;
+   moreBtn.textContent=loading?"読み込み中...":(dateVal?`${dateVal}以降のさらに50件を読み込む`:"さらに過去50件を読み込む（最大60日前まで）");
+  }
+  if(moreInfo){
+   if(!isFs)moreInfo.textContent="";
+   else if(loading)moreInfo.textContent="過去データを読み込み中...";
+   else if(hasMore)moreInfo.textContent=`過去完了分 ${pastCnt}件を取得済み（まだ続きがあります）`;
+   else if(pastCnt>0)moreInfo.textContent=dateVal?`${dateVal}以降の完了分 ${pastCnt}件をすべて読み込み済み`:"直近60日以内の過去完了分をすべて読み込み済み";
+   else moreInfo.textContent="";
+  }
+ }
 }
-async function loadUnloadData(force=false){
+async function loadUnloadData(force=false,loadMore=false){
  const st=$("unloadStatus");
  const d=$("unloadDate")?.value||"";
- if(window.Sync&&window.Sync.on&&window.Sync.ensureReportRange){
-  const tday=todayStr();
-  const ymdAgo=(days)=>{const dt=new Date(tday+"T00:00:00");dt.setDate(dt.getDate()-days);return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;};
-  const start=d||ymdAgo(14);
-  const end=tday>=start?tday:start;
-  if(st)st.textContent="過去日の積込データを読み込み中...";
-  try{await window.Sync.ensureReportRange(start,end,!!force,true);}catch(e){}
+ if(window.Sync&&window.Sync.on&&window.Sync.ensureUnloadPage){
+  if(st)st.textContent=loadMore?"さらに過去50件を読み込み中...":"過去日の積込データを読み込み中...";
+  try{await window.Sync.ensureUnloadPage({reset:!!force,loadMore:!!loadMore,date:d,limitCount:50});}catch(e){}
   if(st)st.textContent="";
  }
  renderUnload();
@@ -1422,15 +1444,16 @@ $("unloadTable")?.addEventListener("click",e=>{
  const undoRowBtn=e.target?.closest?.("button[data-unload-undo-row]");
  if(undoRowBtn){revertUnloadRow(undoRowBtn.dataset.serial,undoRowBtn.dataset.onlyFiltered==="1")}
 });
-$("unloadSearchBtn")?.addEventListener("click",()=>loadUnloadData(false));
-$("unloadRefreshBtn")?.addEventListener("click",()=>loadUnloadData(true));
-$("unloadDate")?.addEventListener("change",()=>loadUnloadData(false));
+$("unloadSearchBtn")?.addEventListener("click",()=>loadUnloadData(false,false));
+$("unloadRefreshBtn")?.addEventListener("click",()=>loadUnloadData(true,false));
+$("unloadLoadMoreBtn")?.addEventListener("click",()=>loadUnloadData(false,true));
+$("unloadDate")?.addEventListener("change",()=>loadUnloadData(false,false));
 ["unloadDriver","unloadDest","unloadKeyword"].forEach(id=>$(id)?.addEventListener("input",renderUnload));
 $("unloadOnlyPending")?.addEventListener("change",renderUnload);
-$("unloadTodayBtn")?.addEventListener("click",()=>{if($("unloadDate"))$("unloadDate").value=todayStr();loadUnloadData(false)});
-$("unloadYesterdayBtn")?.addEventListener("click",()=>{if($("unloadDate")){const dt=new Date();dt.setDate(dt.getDate()-1);$("unloadDate").value=`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;}loadUnloadData(false)});
-$("unloadAllDateBtn")?.addEventListener("click",()=>{if($("unloadDate"))$("unloadDate").value="";renderUnload()});
-$("unloadClearBtn")?.addEventListener("click",()=>{["unloadDate","unloadDriver","unloadDest","unloadKeyword"].forEach(id=>{if($(id))$(id).value=""});if($("unloadOnlyPending"))$("unloadOnlyPending").checked=false;renderUnload()});
+$("unloadTodayBtn")?.addEventListener("click",()=>{if($("unloadDate"))$("unloadDate").value=todayStr();loadUnloadData(false,false)});
+$("unloadYesterdayBtn")?.addEventListener("click",()=>{if($("unloadDate")){const dt=new Date();dt.setDate(dt.getDate()-1);$("unloadDate").value=`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;}loadUnloadData(false,false)});
+$("unloadAllDateBtn")?.addEventListener("click",()=>{if($("unloadDate"))$("unloadDate").value="";loadUnloadData(false,false)});
+$("unloadClearBtn")?.addEventListener("click",()=>{["unloadDate","unloadDriver","unloadDest","unloadKeyword"].forEach(id=>{if($(id))$(id).value=""});if($("unloadOnlyPending"))$("unloadOnlyPending").checked=false;loadUnloadData(false,false)});
 function renderDeliveryPrint(){const entries=deliveryEntries();$("deliveryPrintTable").innerHTML=table(["日付","需要家","工事名","納入先・訪問先","角重量","備考"],entries.map(x=>x.memo!==undefined?`<tr><td colspan="6">${esc(x.memo)}</td></tr>`:`<tr><td>${esc(x.date||"")}</td><td>${esc(x.customer||"")}</td><td>${esc(x.job||"")}</td><td>${esc(x.destination||"")}</td><td>${x.type==="list"?fmt(x.weight)+" kg":""}</td><td>${esc(x.note||"")}</td></tr>`))}
 
 /* ===== 切断加工時間 ===== */
@@ -1700,7 +1723,7 @@ if(!window.__stageEventsBound){
 window.moveStageEntry=moveStageEntry;window.resetStageOrder=resetStageOrder;window.addStageMemo=addStageMemo;window.addStageMemoBefore=addStageMemoBefore;window.updateStageMemo=updateStageMemo;window.deleteStageMemo=deleteStageMemo;window.stageDragStart=stageDragStart;window.stageDrop=stageDrop;
 // (Initial renderAll replaced)
 function showDetails(s){let l=lists.find(x=>x.serial===s);if(!l)return;const procDetails=(l.processes||[]).map(p=>{const st=l.processStatus?.[p];const lb=st==="done"?"完了":st==="started"?"作業中":"未開始";const by=st==="done"&&l.processCompletedBy?.[p]?` / 担当:${l.processCompletedBy[p]}`:"";const dt=st==="done"&&l.processDoneDates?.[p]?` (${l.processDoneDates[p]})`:"";return `${p==="キリ"?"キリ穴":p}:${lb}${by}${dt}`;}).join("、");alert(`工程番号：${l.serial}\n納期：${dueLabel(l)}\n工事名：${l.job}\n納入先：${l.destination}\n必要工程：${procDetails||"なし（全外注）"}\n角重量合計：${fmt(total(l,"weight"))}kg\n枚数：${fmt(total(l,"qty"))}枚\n穴数：${fmt(l.holeCount)}\n穴径：${(l.holeDiameters||[]).join(", ")}\nCSV行数：${l.rows.length}\n備考：${l.deliveryNote!==undefined?l.deliveryNote:longSizeNote(l)}`)}
-function deleteList(s){if(confirm(`${s} を削除しますか？`)){retireSerial(s);lists=lists.filter(x=>x.serial!==s);save()}}
+function deleteList(s){const target=lists.find(x=>x.serial===s);const label=target?`${s}（${target.job||target.customer||""}）`:s;const isAdm=!!(window.Sync&&window.Sync.isAdmin&&window.Sync.isAdmin());const delNote=isAdm?"削除すると完全に消去され元に戻せず、日報の集計からも除外されます。":"削除すると一覧と日報の集計から除外されます。";if(confirm(`${label} を削除しますか？\n\n※ 誤登録・キャンセル等の削除用です。${delNote}\n※ 完了した注文を日報に残したまま通常画面から隠したい場合は、削除せずに各工程・積み込みを完了にしてください。`)){retireSerial(s);lists=lists.filter(x=>x.serial!==s);save()}}
 function processUI(){ if($("bulkProcess"))$("bulkProcess").innerHTML=PROCESSES.map(p=>`<option value="${p}">${p}</option>`).join(""); const choices=$("processChoices"); if(choices)choices.innerHTML=PROCESSES.map(p=>`<label><input type="checkbox" value="${p}" ${["切断","キリ"].includes(p)?"checked":""}>${p}</label>`).join("")}
 function parseCSVRaw(text){let first=text.split(/\r?\n/)[0]||"",delimiter=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?";":",",rows=[],row=[],cell="",quoted=false;for(let i=0;i<text.length;i++){let c=text[i];if(c==='"'&&quoted&&text[i+1]==='"'){cell+='"';i++}else if(c==='"')quoted=!quoted;else if(c===delimiter&&!quoted){row.push(cell.trim());cell=""}else if((c==="\n"||c==="\r")&&!quoted){if(c==="\r"&&text[i+1]==="\n")i++;row.push(cell.trim());if(row.some(x=>x!==""))rows.push(row);row=[];cell=""}else cell+=c}row.push(cell.trim());if(row.some(x=>x!==""))rows.push(row);return rows}
 function csvNorm(s){return String(s||"").toLowerCase().replace(/[\s＿_()（）]/g,"")}
@@ -2463,14 +2486,15 @@ $("printDeliveryBtn").onclick=printDelivery;$("exportDeliveryXlsxBtn").onclick=e
 $("dashFilter").onchange=renderDash;$("dashSearch").oninput=renderDash;$("planRefresh").onclick=renderPlan;
 function downloadBackup(filename){let reg=null;try{reg=JSON.parse(localStorage.getItem(SERIAL_KEY)||"null")}catch(e){}let blob=new Blob([JSON.stringify({format:"production-backup-v2",lists,deliveryBoard,deliveryEvents,deliveryMeta,stageBoard,serialRegistry:reg,cutSpeeds},null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},1500)}
 $("exportBtn").onclick=async()=>{
+  const includeEditLogs=!!($("exportIncludeEditLogs")&&$("exportIncludeEditLogs").checked);
   if(window.Sync&&window.Sync.on&&window.Sync.exportAll&&window.Sync.isAdmin&&window.Sync.isAdmin()){
     try{
-      const data=await window.Sync.exportAll();
+      const data=await window.Sync.exportAll({includeEditLogs});
       const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");
       a.href=URL.createObjectURL(blob);a.download="factory-link-backup-"+todayStr()+".json";
       document.body.appendChild(a);a.click();
       setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},1500);
-      $("backupMsg").textContent="クラウド（Firestore）から全バックアップファイルを書き出しました。";
+      $("backupMsg").textContent="クラウド（Firestore）からバックアップファイルを書き出しました。";
       return;
     }catch(err){
       $("backupMsg").textContent="クラウドバックアップの書き出しに失敗しました："+(err&&err.message||err);
@@ -2523,32 +2547,44 @@ function updatePurgeCount(){
 $("purgeDays").addEventListener("input", updatePurgeCount);
 updatePurgeCount();
 
-// 操作履歴（監査ログ）パネルの制御
-setTimeout(()=>{
-  const aChk = $("auditToggleCheck");
-  if(aChk){
-    aChk.checked = window.Sync ? window.Sync.isAuditEnabled() : true;
-    aChk.onchange = () => {
-      if(window.Sync && window.Sync.setAuditEnabled){
-        window.Sync.setAuditEnabled(aChk.checked);
-        $("auditPurgeMsg").textContent = aChk.checked ? "操作履歴の記録を有効化しました。" : "操作履歴の記録を停止しました（無料枠節約）。";
+// 不要データ・履歴整理パネルの制御
+if($("cleanupTrashBtn")){
+  $("cleanupTrashBtn").onclick = async () => {
+    if(!(window.Sync && window.Sync.cleanupUnusedData)) return;
+    const btn = $("cleanupTrashBtn");
+    const msg = $("cleanupTrashMsg");
+    btn.disabled = true;
+    try{
+      const res = await window.Sync.cleanupUnusedData();
+      if(msg){
+        if(res && res.cancelled) msg.textContent = "キャンセルしました。";
+        else if(res && res.total > 0) msg.textContent = `計 ${res.total} 件を完全消去しました（操作履歴 ${res.audits}件 / 旧削除リスト ${res.lists}件 / 旧削除イベント ${res.events}件）。`;
+        else msg.textContent = "削除対象の不要データはありませんでした。";
       }
-    };
-  }
-  const aBtn = $("purgeAuditBtn");
-  if(aBtn){
-    aBtn.onclick = async () => {
-      if(window.Sync && window.Sync.purgeOldAuditLogs){
-        try{
-          const cnt = await window.Sync.purgeOldAuditLogs();
-          $("auditPurgeMsg").textContent = cnt > 0 ? `${cnt} 件の古い操作履歴を削除しました。` : "削除対象はありませんでした。";
-        }catch(e){
-          $("auditPurgeMsg").textContent = "削除失敗: " + (e.message || e);
-        }
-      }
-    };
-  }
-}, 500);
+    }catch(e){
+      if(msg) msg.textContent = "削除失敗: " + (e.message || e);
+    }finally{
+      btn.disabled = false;
+    }
+  };
+}
+if($("purgeEditLogsBtn")){
+  $("purgeEditLogsBtn").onclick = async () => {
+    if(!(window.Sync && window.Sync.purgeOldEditLogs)) return;
+    const days = Math.max(1, parseInt($("purgeEditLogDays")?.value, 10) || 90);
+    const btn = $("purgeEditLogsBtn");
+    const msg = $("purgeEditLogMsg");
+    btn.disabled = true;
+    try{
+      const cnt = await window.Sync.purgeOldEditLogs(days);
+      if(msg) msg.textContent = cnt > 0 ? `${cnt} 件の古い修正履歴を削除しました。` : "削除対象の修正履歴はありませんでした。";
+    }catch(e){
+      if(msg) msg.textContent = "削除失敗: " + (e.message || e);
+    }finally{
+      btn.disabled = false;
+    }
+  };
+}
 
 $("purgeBtn").onclick = async () => {
   if(window.Sync && window.Sync.isAdmin && !window.Sync.isAdmin()){
@@ -2700,7 +2736,7 @@ function reportAllLists(){
  return [...map.values()];
 }
 function reportSummaries(){
- return (window.Sync&&window.Sync.getReportSummaries)?window.Sync.getReportSummaries():[];
+ return ((window.Sync&&window.Sync.getReportSummaries)?window.Sync.getReportSummaries():[]).filter(d=>d&&d.month&&d.month!=="_meta");
 }
 function syncReportRange(force=false){
  if(!window.Sync||!window.Sync.on||!window.Sync.ensureReportRange)return;
@@ -2802,22 +2838,25 @@ function reportBucketTable(title,b,totalLabel,proc=""){
 function collectReportDaySections(date){
  const by={};
  const ensureB=(p,sub)=>{by[p]=by[p]||{};return by[p][sub]=by[p][sub]||{cnt:0,mats:{},holeDias:{},holeTotal:{holes:0,qty:0,w:0},holeUntracked:0};};
+ const mKey=String(date||"").slice(0,7);
+ const archivedInMonth=new Set();
+ reportSummaries().forEach(doc=>{
+  if(!doc||doc.month!==mKey)return;
+  (doc.archivedSerials||[]).forEach(s=>archivedInMonth.add(String(s)));
+  Object.values(doc.entries||{}).forEach(e=>{
+   if(e&&e.kind==="done"&&e.date===date){
+    mergeSummaryEntryToBucket(ensureB(e.proc,e.sub||""),e);
+   }
+  });
+ });
  reportAllLists().forEach(l=>{
+  if(archivedInMonth.has(String(l.serial)))return;
   const seen=new Set();
   (l.processes||[]).map(normalizeProcessName).forEach(p=>{
    if(seen.has(p))return;seen.add(p);
    if(p==="バンドソー"||l.processStatus?.[p]!=="done"||doneDateOf(l,p)!==date)return;
    const sub=p==="切断"?cutLabel(l):"";
    addMatsToBucket(ensureB(p,sub),l,p);
-  });
- });
- const mKey=String(date||"").slice(0,7);
- reportSummaries().forEach(doc=>{
-  if(!doc||doc.month!==mKey)return;
-  Object.values(doc.entries||{}).forEach(e=>{
-   if(e&&e.kind==="done"&&e.date===date){
-    mergeSummaryEntryToBucket(ensureB(e.proc,e.sub||""),e);
-   }
   });
  });
  const sections=[];
@@ -3077,11 +3116,32 @@ function collectReportSeries(start,end,procFilter,mode){
   return seriesMap[sKey];
  };
  const ensureBucket=(s,bKey)=>s.buckets[bKey]=s.buckets[bKey]||{cnt:0,mats:{},holeDias:{},holeTotal:{holes:0,qty:0,w:0},holeUntracked:0};
+ const smStart=start.slice(0,7),smEnd=end.slice(0,7);
+ const archivedByMonth=new Map();
+ reportSummaries().forEach(doc=>{
+  if(!doc||!doc.month||doc.month<smStart||doc.month>smEnd)return;
+  if(!archivedByMonth.has(doc.month))archivedByMonth.set(doc.month,new Set());
+  const set=archivedByMonth.get(doc.month);
+  (doc.archivedSerials||[]).forEach(s=>set.add(String(s)));
+  Object.values(doc.entries||{}).forEach(e=>{
+   if(!e||!e.date||e.date<start||e.date>end)return;
+   let proc=e.proc||"",sub=e.sub||"";
+   if(e.kind==="outcut"){
+    proc="切断";sub="外注";
+   } else if(e.kind==="done"){
+    if(proc==="切断"&&sub==="外注")return;
+   } else return;
+   if(!matchReportFilter(procFilter,proc,sub))return;
+   const bKey=mode==="month"?e.date.slice(0,7):e.date;
+   mergeSummaryEntryToBucket(ensureBucket(ensureSeries(proc,sub),bKey),e);
+  });
+ });
  reportAllLists().forEach(l=>{
+  const sid=String(l.serial);
   const isOutCut=cutLabel(l)==="外注";
   if(isOutCut&&matchReportFilter(procFilter,"切断","外注")){
    const dt=dueStart(l);
-   if(dt&&dt>=start&&dt<=end){
+   if(dt&&dt>=start&&dt<=end&&!archivedByMonth.get(dt.slice(0,7))?.has(sid)){
     const bKey=mode==="month"?dt.slice(0,7):dt;
     addMatsToBucket(ensureBucket(ensureSeries("切断","外注"),bKey),l,"切断");
    }
@@ -3094,25 +3154,9 @@ function collectReportSeries(start,end,procFilter,mode){
    const sub=p==="切断"?cutLabel(l):"";
    if(!matchReportFilter(procFilter,p,sub))return;
    const dt=doneDateOf(l,p);
-   if(!dt||dt<start||dt>end)return;
+   if(!dt||dt<start||dt>end||archivedByMonth.get(dt.slice(0,7))?.has(sid))return;
    const bKey=mode==="month"?dt.slice(0,7):dt;
    addMatsToBucket(ensureBucket(ensureSeries(p,sub),bKey),l,p);
-  });
- });
- const smStart=start.slice(0,7),smEnd=end.slice(0,7);
- reportSummaries().forEach(doc=>{
-  if(!doc||!doc.month||doc.month<smStart||doc.month>smEnd)return;
-  Object.values(doc.entries||{}).forEach(e=>{
-   if(!e||!e.date||e.date<start||e.date>end)return;
-   let proc=e.proc||"",sub=e.sub||"";
-   if(e.kind==="outcut"){
-    proc="切断";sub="外注";
-   } else if(e.kind==="done"){
-    if(proc==="切断"&&sub==="外注")return;
-   } else return;
-   if(!matchReportFilter(procFilter,proc,sub))return;
-   const bKey=mode==="month"?e.date.slice(0,7):e.date;
-   mergeSummaryEntryToBucket(ensureBucket(ensureSeries(proc,sub),bKey),e);
   });
  });
  const keys=Object.keys(seriesMap).sort((a,b)=>{

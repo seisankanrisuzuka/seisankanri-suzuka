@@ -4,9 +4,9 @@
         ②タブ別権限判定 (Policy: 2ロール・15業務タブ)
         ③同時編集・競合防止 (バージョン厳格照合・自動マージ禁止・強制上書き禁止)
         ④タブ別リアルタイム同期 (無料枠優先・開いているタブのみ購読)
-        ⑤操作履歴管理 (30日保存・手動一括削除・記録停止スイッチ)
+        ⑤不要データ・履歴整理 (操作履歴の自動記録停止・削除済みゴミ箱/古い修正履歴の一括整理)
         ⑥完了案件の90日経過後削除 (管理者専用・事前バックアップ対応)
-        ⑦手動バックアップ・復元 (週1回・全コレクション対応)
+        ⑦手動バックアップ・復元 (週1回・読取節約版)
    Firebase SDK: v13.2.0 (統一)
    ===================================================================== */
 (function(){
@@ -121,6 +121,9 @@ const Policy = {
       if (kind === 'create') {
         return Policy.hasTab(s, 'register') ? null : 'リスト登録の権限がありません（「リスト登録」タブの許可が必要です）';
       }
+      if (kind === 'delete') {
+        return Policy.admin(s) ? null : '完全削除は管理者のみ実行できます';
+      }
       for (const f of changed) {
         if (STAMP.includes(f) || DERIVED.includes(f)) continue;
         if (DELF.includes(f)) {
@@ -143,6 +146,7 @@ const Policy = {
       return null;
     }
     if (col === 'events') {
+      if (kind === 'delete') return Policy.admin(s) ? null : '完全削除は管理者のみ実行できます';
       return Policy.hasTab(s, 'delivery') ? null : '配達表の編集権限がありません（「配達表」タブの許可が必要です）';
     }
     if (col === 'boards') {
@@ -256,10 +260,11 @@ async function makeFirestore(){
       if (Array.isArray(f)) f.forEach(x => parts.push(fsMod.where(x.field, x.op, x.value)));
       else if (f) parts.push(fsMod.where(f.field, f.op, f.value));
       if (opts && opts.orderBy) parts.push(fsMod.orderBy(opts.orderBy.field, opts.orderBy.dir || 'asc'));
+      if (opts && opts.startAfter) parts.push(fsMod.startAfter(opts.startAfter));
       if (opts && opts.limit) parts.push(fsMod.limit(opts.limit));
       const q = parts.length ? fsMod.query(cr, ...parts) : cr;
       const snap = await fsMod.getDocs(q);
-      return snap.docs.map(d => ({ id: d.id, data: fromFsDoc(d) }));
+      return snap.docs.map(d => ({ id: d.id, data: fromFsDoc(d), _snap: d }));
     },
     docWatch: (col, id, onNext, onErr) => fsMod.onSnapshot(fsMod.doc(db, col, id), d => onNext(fromFsDoc(d)), onErr),
     colWatch: (col, f, onNext, onErr) => {
@@ -307,15 +312,22 @@ const S = {
   authUnsub: null,
   qres: {},
   q: { lists: null, delivery: null, settings: null },
-  enableAudit: true,   // 操作履歴保存スイッチ
+  enableAudit: false,  // 操作履歴は参照画面がないため記録停止（無料枠・読取回数節約）
   dayTimer: null, day: null, changingPw: false,
   reportClosedLists: new Map(),
   reportClosedBases: new Map(),
   reportLoadedSince: null,
   reportSummaries: new Map(),
   reportSummaryFetched: new Set(),
+  reportMetaFetched: false,
+  reportSummarizedUpTo: '',
   reportLoading: false,
   reportRulesWarn: false,
+  unloadClosedLists: new Map(),
+  unloadCursor: null,
+  unloadHasMore: false,
+  unloadLoading: false,
+  unloadLoadedMode: null,
   searchEvents: new Map(),
   searchEventsSince: null,
   listEditLogs: new Map(),
@@ -578,8 +590,10 @@ function pushLists(){ return chain(S.q, 'lists', async () => {
   if(!jobs.length) return;
 
   for(const j of jobs){
-    const ops = j.kind === 'delete' ? [{ p: ['deleted'], v: true }] : j.ops;
-    if(!allowed('lists', j.id, j.kind === 'delete' ? 'update' : j.kind, ops)) return resync();
+    const useHardDel = j.kind === 'delete' && isAdmin;
+    const chkKind = j.kind === 'delete' ? (useHardDel ? 'delete' : 'update') : j.kind;
+    const ops = j.kind === 'delete' ? (useHardDel ? [] : [{ p: ['deleted'], v: true }, { p: ['isOpen'], v: false }, { p: ['closedDay'], v: '' }]) : j.ops;
+    if(!allowed('lists', j.id, chkKind, ops)) return resync();
   }
 
   try {
@@ -597,19 +611,22 @@ function pushLists(){ return chain(S.q, 'lists', async () => {
           } else if(j.kind === 'update'){
             if(!pre[k] || pre[k].deleted){ out.push({ j, gone: true }); continue; }
             out.push({ j, ...await txUpdate(tx, 'lists', j.id, j.ops, j.base, pre[k]) });
+          } else if(isAdmin){
+            if(pre[k]) tx.delete('lists', j.id);
+            out.push({ j, deleted: true });
           } else {
-            if(!pre[k]) continue;
-            const nv = (pre[k].version || 0) + 1;
-            tx.update('lists', j.id, [
-              { p: ['deleted'], v: true },
-              { p: ['deletedAt'], v: TS },
-              { p: ['deletedBy'], v: S.uid },
-              { p: ['version'], v: nv },
-              { p: ['updatedAt'], v: TS },
-              { p: ['updatedBy'], v: S.uid }
-            ]);
-            if(S.enableAudit){
-              tx.set('auditLogs', logId('lists', j.id, nv), auditDoc('lists', j.id, nv, 'delete', [], pre[k]));
+            if(pre[k] && !pre[k].deleted){
+              const nv = (pre[k].version || 0) + 1;
+              tx.update('lists', j.id, [
+                { p: ['deleted'], v: true },
+                { p: ['isOpen'], v: false },
+                { p: ['closedDay'], v: '' },
+                { p: ['deletedAt'], v: TS },
+                { p: ['deletedBy'], v: S.uid },
+                { p: ['version'], v: nv },
+                { p: ['updatedAt'], v: TS },
+                { p: ['updatedBy'], v: S.uid }
+              ]);
             }
             out.push({ j, deleted: true });
           }
@@ -667,6 +684,7 @@ function pushClosedList(l){
       });
       if(res && res.gone){
         S.reportClosedLists.delete(id);
+        S.unloadClosedLists.delete(id);
         S.reportClosedBases.delete(id);
         toast(`工程番号 ${id} は他社員に削除されています`, 'err');
         if(S.B && S.B.renderSoon) S.B.renderSoon();
@@ -676,7 +694,9 @@ function pushClosedList(l){
       S.reportClosedBases.set(id, savedDoc);
       const ls = docToList(savedDoc);
       if(S.B && S.B.normalize) S.B.normalize(ls);
-      S.reportClosedLists.set(id, ls);
+      if(S.reportClosedLists.has(id)) S.reportClosedLists.set(id, ls);
+      if(S.unloadClosedLists.has(id)) S.unloadClosedLists.set(id, ls);
+      if(!S.reportClosedLists.has(id) && !S.unloadClosedLists.has(id)) S.reportClosedLists.set(id, ls);
       if(S.B && S.B.renderSoon) S.B.renderSoon();
     } catch(e) {
       fail(e, 'リスト');
@@ -743,7 +763,7 @@ function pushDelivery(stageOnly){ return chain(S.q, 'delivery', async () => {
           col: 'events',
           id,
           deleteEvent: true,
-          ops: [{ p: ['deleted'], v: true }, { p: ['deletedAt'], v: TS }, { p: ['deletedBy'], v: S.uid }],
+          ops: [],
           base: b
         });
       }
@@ -766,7 +786,12 @@ function pushDelivery(stageOnly){ return chain(S.q, 'delivery', async () => {
   }
 
   if(!jobs.length) return;
-  for(const j of jobs){ if(!allowed(j.col, j.id, j.create ? 'create' : 'update', j.ops || [])) return resync(); }
+  for(const j of jobs){
+    const useHardDel = j.deleteEvent && isAdmin;
+    const kind = j.create ? 'create' : (useHardDel ? 'delete' : 'update');
+    const ops = (j.deleteEvent && !useHardDel) ? [{ p: ['deleted'], v: true }, { p: ['date'], v: '' }] : (j.ops || []);
+    if(!allowed(j.col, j.id, kind, ops)) return resync();
+  }
 
   try {
     for(let i = 0; i < jobs.length; i += 5){
@@ -787,8 +812,24 @@ function pushDelivery(stageOnly){ return chain(S.q, 'delivery', async () => {
               await txCreate(tx, j.col, j.id, j.doc, pre[k]);
               out.push({ j, latest: j.doc, version: 1 });
             }
+          } else if(j.deleteEvent){
+            if(isAdmin){
+              if(pre[k]) tx.delete('events', j.id);
+            } else if(pre[k] && !pre[k].deleted){
+              const nv = (pre[k].version || 0) + 1;
+              tx.update('events', j.id, [
+                { p: ['deleted'], v: true },
+                { p: ['date'], v: '' },
+                { p: ['deletedAt'], v: TS },
+                { p: ['deletedBy'], v: S.uid },
+                { p: ['version'], v: nv },
+                { p: ['updatedAt'], v: TS },
+                { p: ['updatedBy'], v: S.uid }
+              ]);
+            }
+            out.push({ j, gone: true });
           } else {
-            if(!pre[k] || (j.deleteEvent && pre[k].deleted)){ out.push({ j, gone: true }); continue; }
+            if(!pre[k] || pre[k].deleted){ out.push({ j, gone: true }); continue; }
             out.push({ j, ...await txUpdate(tx, j.col, j.id, j.ops, j.base, pre[k]) });
           }
         }
@@ -1106,10 +1147,10 @@ function switchTab(tabId){
     return;
   }
 
-  // 2. 配達表タブ
+  // 2. 配達表タブ（読取削減：直近14日分＋未日付のみ購読）
   if(tabId === 'delivery'){
     if(!S.tabSubs.has('delivery')){
-      const cutoff = (() => { const d = new Date(); d.setDate(d.getDate() - 60); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
+      const cutoff = (() => { const d = new Date(); d.setDate(d.getDate() - 14); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
       const u1 = S.store.colWatch('events', { field: 'date', op: '>=', value: cutoff }, ingestEvents, e => toast('配送イベント取得に失敗：' + (e.message || e), 'err'));
       const u2 = S.store.colWatch('boards', { field: 'tab', op: '==', value: 'delivery' }, ingestBoards, e => toast('配達メモ取得に失敗：' + (e.message || e), 'err'));
       S.tabSubs.set('delivery', [u1, u2]);
@@ -1140,12 +1181,12 @@ function switchTab(tabId){
     return;
   }
 
-  // 5. リスト登録タブ（修正履歴ログの直近90日もオンデマンド購読）
+  // 5. リスト登録タブ（修正履歴ログの直近14日のみ購読／過去は開始日指定で読込）
   if(tabId === 'register'){
     if(!S.listUnsubs.length) startLists();
     if(!S.tabSubs.has('register') && (Policy.admin(S.staff) || Policy.hasTab(S.staff, 'register'))){
       const cutoff = new Date();
-      cutoff.setDate(cutoff.getDate() - 90);
+      cutoff.setDate(cutoff.getDate() - 14);
       cutoff.setHours(0, 0, 0, 0);
       S.listEditLogsSince = `${cutoff.getFullYear()}-${String(cutoff.getMonth()+1).padStart(2,'0')}-${String(cutoff.getDate()).padStart(2,'0')}`;
       const u = S.store.colWatch('listEditLogs', { field: 'at', op: '>=', value: cutoff }, docs => {
@@ -1189,6 +1230,8 @@ function resync(){
   const B = S.B; S.raw.clear(); S.pendingCreate.clear(); B.setLists([]); S.base.lists.clear();
   S.reportClosedLists.clear(); S.reportClosedBases.clear(); S.reportLoadedSince = null;
   S.reportSummaries.clear(); S.reportSummaryFetched.clear();
+  S.reportMetaFetched = false; S.reportSummarizedUpTo = '';
+  S.unloadClosedLists.clear(); S.unloadCursor = null; S.unloadHasMore = false; S.unloadLoading = false; S.unloadLoadedMode = null;
   S.searchEvents.clear(); S.searchEventsSince = null;
   S.listEditLogs.clear(); S.listEditLogsSince = null; S.listEditLogsRulesWarn = false;
   stopTabSubs();
@@ -1367,6 +1410,11 @@ function showLogin(m){
     B.setLists([]); B.setEvents([]); B.setMeta({}); B.setStageBoard({}); B.setDeliveryBoard([]);
     if(B.setListEditLogs) B.setListEditLogs([]);
     S.base.lists.clear(); S.base.events.clear(); S.base.boards.clear(); S.raw.clear();
+    S.reportClosedLists.clear(); S.reportClosedBases.clear(); S.reportLoadedSince = null;
+    S.reportSummaries.clear(); S.reportSummaryFetched.clear();
+    S.reportMetaFetched = false; S.reportSummarizedUpTo = '';
+    S.unloadClosedLists.clear(); S.unloadCursor = null; S.unloadHasMore = false; S.unloadLoading = false; S.unloadLoadedMode = null;
+    S.searchEvents.clear(); S.searchEventsSince = null;
     S.listEditLogs.clear(); S.listEditLogsSince = null; S.listEditLogsRulesWarn = false;
     B.renderSoon();
   }
@@ -1790,29 +1838,84 @@ async function deleteStaff(uid){
 }
 
 /* ====================================================================
-   操作履歴（auditLogs）管理：30日経過分の手動一括削除
+   不要データ・履歴整理（過去の操作履歴・削除済みゴミ箱・古い修正履歴）
    ==================================================================== */
-async function purgeOldAuditLogs(){
+async function cleanupUnusedData(){
   if(!Policy.admin(S.staff)) throw new Error('管理者のみ実行できます');
-  const d = new Date(); d.setDate(d.getDate() - 30);
-  toast('30日以上前の操作履歴を検索中...');
-  const logs = await S.store.colGet('auditLogs', { field: 'at', op: '<=', value: d });
+  toast('不要データ（過去の操作履歴・削除済みゴミ箱）を検索中...');
+  let audits = [], delLists = [], delEvents = [];
+  try { audits = await S.store.colGet('auditLogs', null); } catch(e){}
+  try { delLists = await S.store.colGet('lists', { field: 'deleted', op: '==', value: true }); } catch(e){}
+  try { delEvents = await S.store.colGet('events', { field: 'deleted', op: '==', value: true }); } catch(e){}
+  const total = audits.length + delLists.length + delEvents.length;
+  if(!total){
+    alert('削除対象の不要データ（過去の操作履歴・削除済みデータ）はありません。');
+    return { audits: 0, lists: 0, events: 0, total: 0 };
+  }
+  const msgText = [
+    '読取回数を減らすため、以下の不要データをFirestoreから完全消去します：',
+    `・過去の操作履歴（監査ログ）：${audits.length} 件`,
+    `・過去の削除済みリスト：${delLists.length} 件`,
+    `・過去の削除済み配送イベント：${delEvents.length} 件`,
+    '',
+    `合計 ${total} 件を完全に削除しますか？（進行中の案件や日報・修正履歴には影響しません）`
+  ].join('\n');
+  if(!confirm(msgText)){
+    return { audits: 0, lists: 0, events: 0, total: 0, cancelled: true };
+  }
+  const deleteColDocs = async (col, docs) => {
+    let n = 0;
+    for(let i = 0; i < docs.length; i += 40){
+      const chunk = docs.slice(i, i + 40);
+      await S.store.runTx(async tx => {
+        chunk.forEach(d => tx.delete(col, d.id));
+      });
+      n += chunk.length;
+    }
+    return n;
+  };
+  const dAudits = await deleteColDocs('auditLogs', audits);
+  const dLists = await deleteColDocs('lists', delLists);
+  const dEvents = await deleteColDocs('events', delEvents);
+  const doneTotal = dAudits + dLists + dEvents;
+  toast(`不要データ ${doneTotal} 件を完全消去しました`);
+  return { audits: dAudits, lists: dLists, events: dEvents, total: doneTotal };
+}
+
+async function purgeOldAuditLogs(){
+  const res = await cleanupUnusedData();
+  return res.total || 0;
+}
+
+async function purgeOldEditLogs(days){
+  if(!Policy.admin(S.staff)) throw new Error('管理者のみ実行できます');
+  const n = Math.max(1, parseInt(days, 10) || 90);
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  d.setHours(0, 0, 0, 0);
+  toast(`${n}日以上前の修正履歴を検索中...`);
+  const logs = await S.store.colGet('listEditLogs', { field: 'at', op: '<=', value: d });
   if(!logs.length){
-    alert('30日以上経過した操作履歴はありません。');
+    alert(`${n}日以上経過した修正履歴はありません。`);
     return 0;
   }
-  if(!confirm(`30日以上経過した操作履歴が ${logs.length} 件見つかりました。\nこれらを一括削除しますか？`)){
+  if(!confirm(`${n}日以上前の修正履歴が ${logs.length} 件見つかりました。\nこれらを完全に削除しますか？（案件リストや日報には影響しません）`)){
     return 0;
   }
   let deleted = 0;
-  for(let i = 0; i < logs.length; i += 50){
-    const chunk = logs.slice(i, i + 50);
+  for(let i = 0; i < logs.length; i += 40){
+    const chunk = logs.slice(i, i + 40);
     await S.store.runTx(async tx => {
-      chunk.forEach(l => tx.delete('auditLogs', l.id));
+      chunk.forEach(l => tx.delete('listEditLogs', l.id));
     });
+    chunk.forEach(l => S.listEditLogs.delete(String(l.id)));
     deleted += chunk.length;
   }
-  toast(`${deleted} 件の古い操作履歴を削除しました`);
+  if(S.B && S.B.setListEditLogs){
+    S.B.setListEditLogs([...S.listEditLogs.values()]);
+  }
+  if(S.B && S.B.renderSoon) S.B.renderSoon();
+  toast(`${deleted} 件の古い修正履歴を削除しました`);
   return deleted;
 }
 
@@ -1850,6 +1953,9 @@ function repMinusDays(ymd, days){
   if(isNaN(d)) return ymd;
   d.setDate(d.getDate() - days);
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function repPlusDays(ymd, days){
+  return repMinusDays(ymd, -days);
 }
 function repAddListToEntries(entries, l, targetMonth){
   const rowMats = [];
@@ -1939,53 +2045,154 @@ function repAffectedMonths(l){
   return [...ms];
 }
 
+async function upsertReportSummaries(targetLists){
+  const byMonth = new Map();
+  (targetLists || []).forEach(l => {
+    repAffectedMonths(l).forEach(m => {
+      if(!byMonth.has(m)) byMonth.set(m, []);
+      byMonth.get(m).push(l);
+    });
+  });
+  for(const [month, mLists] of byMonth.entries()){
+    let updatedDoc = null;
+    await S.store.runTx(async tx => {
+      const cur = await tx.get('reportSummaries', month);
+      const archived = Array.isArray(cur && cur.archivedSerials) ? [...cur.archivedSerials] : [];
+      const archSet = new Set(archived.map(String));
+      const pending = mLists.filter(l => !archSet.has(String(l.serial)));
+      if(!pending.length) return;
+      const entries = clone((cur && cur.entries) || {});
+      pending.forEach(l => {
+        repAddListToEntries(entries, l, month);
+        const sid = String(l.serial);
+        if(!archSet.has(sid)){ archSet.add(sid); archived.push(sid); }
+      });
+      const nv = ((cur && cur.version) || 0) + 1;
+      updatedDoc = {
+        month,
+        entries,
+        archivedSerials: archived,
+        version: nv,
+        updatedAt: TS,
+        updatedBy: S.uid
+      };
+      tx.set('reportSummaries', month, updatedDoc);
+    });
+    if(updatedDoc){
+      S.reportSummaries.set(month, updatedDoc);
+      S.reportSummaryFetched.add(month);
+    }
+  }
+}
+
+let _unloadPageJob = null;
+async function ensureUnloadPage(opts){
+  if(!S.store || !S.staff) return;
+  while(_unloadPageJob) await _unloadPageJob;
+  const o = opts || {};
+  const date = String(o.date || '').trim();
+  const limitCount = Math.max(10, Math.min(100, Number(o.limitCount) || 50));
+  const mode = date ? `date:${date}` : 'recent';
+  const tday = today();
+
+  if(date && date >= tday){
+    S.unloadLoadedMode = mode;
+    S.unloadCursor = null;
+    S.unloadHasMore = false;
+    return;
+  }
+  if(!o.reset && !o.loadMore && S.unloadLoadedMode === mode){
+    return;
+  }
+  if(o.loadMore && (!S.unloadHasMore || !S.unloadCursor || S.unloadLoadedMode !== mode)){
+    return;
+  }
+  if(o.reset || S.unloadLoadedMode !== mode){
+    S.unloadClosedLists.clear();
+    S.unloadCursor = null;
+    S.unloadHasMore = false;
+    S.unloadLoadedMode = mode;
+  }
+
+  S.unloadLoading = true;
+  const st = document.getElementById('unloadStatus');
+  if(st) st.textContent = o.loadMore ? 'さらに過去の完了案件を読み込み中...' : '過去の積込済み案件を読み込み中...';
+
+  _unloadPageJob = (async () => {
+    let updated = false;
+    try {
+      const filters = date
+        ? [{ field: 'closedDay', op: '>=', value: date }, { field: 'closedDay', op: '<', value: tday }]
+        : [{ field: 'closedDay', op: '>=', value: repMinusDays(tday, 60) }, { field: 'closedDay', op: '<', value: tday }];
+      const docs = await S.store.colGet('lists', filters, {
+        orderBy: { field: 'closedDay', dir: date ? 'asc' : 'desc' },
+        startAfter: S.unloadCursor || undefined,
+        limit: limitCount
+      });
+      if(docs.length){
+        S.unloadCursor = docs[docs.length - 1]._snap || null;
+        S.unloadHasMore = docs.length === limitCount;
+        docs.forEach(({ id, data }) => {
+          if(!data || data.deleted || data.isOpen !== false) return;
+          const server = stripServer(data);
+          const ls = docToList(server);
+          if(S.B && S.B.normalize) S.B.normalize(ls);
+          const baseDoc = listToDoc(ls);
+          baseDoc.version = data.version || 1;
+          S.reportClosedBases.set(id, baseDoc);
+          S.unloadClosedLists.set(id, docToList(baseDoc));
+        });
+      } else {
+        S.unloadHasMore = false;
+      }
+      updated = true;
+    } catch(e) {
+      console.warn('ensureUnloadPage failed:', e);
+      toast('過去データの読み込みに失敗：' + ((e && e.message) || e), 'err');
+    } finally {
+      S.unloadLoading = false;
+      _unloadPageJob = null;
+      if(st && !S.unloadLoading) st.textContent = '';
+      if(updated && S.B && S.B.renderSoon) S.B.renderSoon();
+    }
+  })();
+  return _unloadPageJob;
+}
+
 let _reportRangeJob = null;
-async function ensureReportRange(start, end, forceRefresh = false, listsOnly = false){
+async function ensureReportRange(start, end, forceRefresh = false, listsOnly = false, padDays = 60){
   if(!S.store || !S.staff || !start || !end || start > end) return;
   while(_reportRangeJob) await _reportRangeJob;
   if(forceRefresh){
-    S.reportClosedLists.clear();
-    S.reportClosedBases.clear();
-    S.reportLoadedSince = null;
-    if(!listsOnly){
+    if(listsOnly){
+      S.reportClosedLists.clear();
+      S.reportClosedBases.clear();
+      S.reportLoadedSince = null;
+    } else {
       S.reportSummaries.clear();
       S.reportSummaryFetched.clear();
+      S.reportMetaFetched = false;
+      S.reportSummarizedUpTo = '';
+      S.reportClosedLists.clear();
+      S.reportClosedBases.clear();
+      S.reportLoadedSince = null;
       S.searchEvents.clear();
       S.searchEventsSince = null;
     }
   }
-  const months = listsOnly ? [] : repMonthsBetween(start, end);
-  const missingMonths = months.filter(m => !S.reportSummaryFetched.has(m));
-  const fetchStart = repMinusDays(start, 60);
   const tday = today();
-  const needLists = !S.reportLoadedSince || fetchStart < S.reportLoadedSince;
-  if(!missingMonths.length && !needLists) return;
+  const yesterday = repMinusDays(tday, 1);
+  const pad = Number.isFinite(Number(padDays)) ? Math.max(0, Number(padDays)) : 60;
+  const fetchStart = pad > 0 ? repMinusDays(start, pad) : start;
+  const months = listsOnly ? [] : repMonthsBetween(start, end);
 
-  S.reportLoading = true;
-  {
-    const st = document.getElementById('reportSyncStatus');
-    if(st) st.textContent = '過去データ・アーカイブを読み込み中...';
-  }
-
-  _reportRangeJob = (async () => {
-    let updated = false;
-    try {
-      for(const m of missingMonths){
-        try {
-          const doc = await S.store.docGet('reportSummaries', m);
-          S.reportSummaries.set(m, doc || { month: m, entries: {}, archivedSerials: [] });
-          S.reportSummaryFetched.add(m);
-          updated = true;
-        } catch(e){
-          S.reportSummaryFetched.add(m);
-          if(/permission/i.test(String(e && e.message || e))){
-            S.reportRulesWarn = true;
-          } else {
-            console.warn('reportSummaries fetch failed:', m, e);
-          }
-        }
-      }
-      if(needLists){
+  if(listsOnly){
+    const needLists = !S.reportLoadedSince || fetchStart < S.reportLoadedSince;
+    if(!needLists) return;
+    S.reportLoading = true;
+    _reportRangeJob = (async () => {
+      let updated = false;
+      try {
         const upperBound = S.reportLoadedSince && S.reportLoadedSince < tday ? S.reportLoadedSince : tday;
         if(fetchStart < upperBound){
           const docs = await S.store.colGet('lists', [
@@ -2007,6 +2214,130 @@ async function ensureReportRange(start, end, forceRefresh = false, listsOnly = f
         } else {
           S.reportLoadedSince = upperBound;
         }
+      } catch(e) {
+        console.warn('ensureReportRange(listsOnly) failed:', e);
+      } finally {
+        S.reportLoading = false;
+        _reportRangeJob = null;
+        if(updated && S.B && S.B.renderSoon) S.B.renderSoon();
+      }
+    })();
+    return _reportRangeJob;
+  }
+
+  // 日報・グラフ集計モード：月次サマリー＋未確定分のみ読込（管理者アクセス時に昨日まで自動確定）
+  const isAdmin = Policy.admin(S.staff);
+  const needMeta = !S.reportMetaFetched;
+  const missingMonths = months.filter(m => !S.reportSummaryFetched.has(m));
+  const mayRollup = isAdmin && (!S.reportSummarizedUpTo || S.reportSummarizedUpTo < yesterday);
+  const effectiveStart = S.reportSummarizedUpTo
+    ? (fetchStart > repPlusDays(S.reportSummarizedUpTo, 1) ? fetchStart : repPlusDays(S.reportSummarizedUpTo, 1))
+    : fetchStart;
+  const mightNeedRawLists = !S.reportMetaFetched || mayRollup || (effectiveStart < tday && (!S.reportLoadedSince || effectiveStart < S.reportLoadedSince));
+
+  if(!needMeta && !missingMonths.length && !mightNeedRawLists) return;
+
+  S.reportLoading = true;
+  {
+    const st = document.getElementById('reportSyncStatus');
+    if(st) st.textContent = '日報集計データを読み込み中...';
+  }
+
+  _reportRangeJob = (async () => {
+    let updated = false;
+    try {
+      if(!S.reportMetaFetched){
+        try {
+          const metaDoc = await S.store.docGet('reportSummaries', '_meta');
+          S.reportSummarizedUpTo = (metaDoc && typeof metaDoc.summarizedUpTo === 'string') ? metaDoc.summarizedUpTo : '';
+          S.reportMetaFetched = true;
+        } catch(e){
+          S.reportMetaFetched = true;
+          if(/permission/i.test(String(e && e.message || e))) S.reportRulesWarn = true;
+        }
+      }
+
+      if(isAdmin && (!S.reportSummarizedUpTo || S.reportSummarizedUpTo < yesterday)){
+        try {
+          const rollupFrom = S.reportSummarizedUpTo ? repPlusDays(S.reportSummarizedUpTo, 1) : '2000-01-01';
+          if(rollupFrom <= yesterday){
+            const rawDocs = await S.store.colGet('lists', [
+              { field: 'closedDay', op: '>=', value: rollupFrom },
+              { field: 'closedDay', op: '<=', value: yesterday }
+            ]);
+            const toSummarize = [];
+            rawDocs.forEach(({ data }) => {
+              if(!data || data.deleted || data.isOpen !== false) return;
+              const ls = docToList(stripServer(data));
+              if(S.B && S.B.normalize) S.B.normalize(ls);
+              toSummarize.push(ls);
+            });
+            if(toSummarize.length){
+              await upsertReportSummaries(toSummarize);
+            }
+            await S.store.runTx(async tx => {
+              const cur = await tx.get('reportSummaries', '_meta');
+              const curDay = (cur && typeof cur.summarizedUpTo === 'string') ? cur.summarizedUpTo : '';
+              if(curDay >= yesterday){
+                S.reportSummarizedUpTo = curDay;
+                return;
+              }
+              const nv = ((cur && cur.version) || 0) + 1;
+              tx.set('reportSummaries', '_meta', {
+                month: '_meta',
+                summarizedUpTo: yesterday,
+                version: nv,
+                updatedAt: TS,
+                updatedBy: S.uid
+              });
+              S.reportSummarizedUpTo = yesterday;
+            });
+            updated = true;
+          }
+        } catch(e) {
+          if(/permission/i.test(String(e && e.message || e))) S.reportRulesWarn = true;
+          else console.warn('report auto rollup skipped:', e);
+        }
+      }
+
+      const stillMissing = months.filter(m => !S.reportSummaryFetched.has(m));
+      for(const m of stillMissing){
+        try {
+          const doc = await S.store.docGet('reportSummaries', m);
+          S.reportSummaries.set(m, doc || { month: m, entries: {}, archivedSerials: [] });
+          S.reportSummaryFetched.add(m);
+          updated = true;
+        } catch(e){
+          S.reportSummaryFetched.add(m);
+          if(/permission/i.test(String(e && e.message || e))){
+            S.reportRulesWarn = true;
+          } else {
+            console.warn('reportSummaries fetch failed:', m, e);
+          }
+        }
+      }
+
+      const rawNeedStart = S.reportSummarizedUpTo
+        ? (fetchStart > repPlusDays(S.reportSummarizedUpTo, 1) ? fetchStart : repPlusDays(S.reportSummarizedUpTo, 1))
+        : fetchStart;
+      const upperBound = S.reportLoadedSince && S.reportLoadedSince < tday ? S.reportLoadedSince : tday;
+      if(rawNeedStart < upperBound && (!S.reportLoadedSince || rawNeedStart < S.reportLoadedSince)){
+        const docs = await S.store.colGet('lists', [
+          { field: 'closedDay', op: '>=', value: rawNeedStart },
+          { field: 'closedDay', op: '<', value: upperBound }
+        ]);
+        docs.forEach(({ id, data }) => {
+          if(!data || data.deleted || data.isOpen !== false) return;
+          const server = stripServer(data);
+          const ls = docToList(server);
+          if(S.B && S.B.normalize) S.B.normalize(ls);
+          const baseDoc = listToDoc(ls);
+          baseDoc.version = data.version || 1;
+          S.reportClosedBases.set(id, baseDoc);
+          S.reportClosedLists.set(id, docToList(baseDoc));
+        });
+        S.reportLoadedSince = rawNeedStart;
+        updated = true;
       }
     } catch(e){
       console.warn('ensureReportRange failed:', e);
@@ -2100,45 +2431,8 @@ async function purgeCompletedLists(targetsOrSerials){
   }
 
   // 2. 削除前に月別の日報・グラフ用サマリーを自動保存（冪等トランザクション）
-  const byMonth = new Map();
-  targetLists.forEach(l => {
-    repAffectedMonths(l).forEach(m => {
-      if(!byMonth.has(m)) byMonth.set(m, []);
-      byMonth.get(m).push(l);
-    });
-  });
-
   try {
-    for(const [month, mLists] of byMonth.entries()){
-      let updatedDoc = null;
-      await S.store.runTx(async tx => {
-        const cur = await tx.get('reportSummaries', month);
-        const archived = Array.isArray(cur && cur.archivedSerials) ? [...cur.archivedSerials] : [];
-        const archSet = new Set(archived.map(String));
-        const pending = mLists.filter(l => !archSet.has(String(l.serial)));
-        if(!pending.length) return;
-        const entries = clone((cur && cur.entries) || {});
-        pending.forEach(l => {
-          repAddListToEntries(entries, l, month);
-          const sid = String(l.serial);
-          if(!archSet.has(sid)){ archSet.add(sid); archived.push(sid); }
-        });
-        const nv = ((cur && cur.version) || 0) + 1;
-        updatedDoc = {
-          month,
-          entries,
-          archivedSerials: archived,
-          version: nv,
-          updatedAt: TS,
-          updatedBy: S.uid
-        };
-        tx.set('reportSummaries', month, updatedDoc);
-      });
-      if(updatedDoc){
-        S.reportSummaries.set(month, updatedDoc);
-        S.reportSummaryFetched.add(month);
-      }
-    }
+    await upsertReportSummaries(targetLists);
   } catch(e){
     const msg = String((e && e.message) || e);
     if(/permission/i.test(msg)){
@@ -2164,6 +2458,7 @@ async function purgeCompletedLists(targetsOrSerials){
     S.base.lists.delete(id);
     S.raw.delete(id);
     S.reportClosedLists.delete(id);
+    S.unloadClosedLists.delete(id);
   });
   const newLists = S.B.getLists().filter(l => !sSet.has(String(l.serial)));
   S.B.setLists(newLists);
@@ -2214,6 +2509,13 @@ async function resetAllData(){
   S.reportLoadedSince = null;
   S.reportSummaries.clear();
   S.reportSummaryFetched.clear();
+  S.reportMetaFetched = false;
+  S.reportSummarizedUpTo = '';
+  S.unloadClosedLists.clear();
+  S.unloadCursor = null;
+  S.unloadHasMore = false;
+  S.unloadLoading = false;
+  S.unloadLoadedMode = null;
   S.searchEvents.clear();
   S.searchEventsSince = null;
   S.listEditLogs.clear();
@@ -2237,10 +2539,11 @@ async function resetAllData(){
 /* ====================================================================
    手動バックアップ／復元（管理者のみ・週1回手動運用）
    ==================================================================== */
-async function exportAll(){
+async function exportAll(opts){
   if(!Policy.admin(S.staff)) throw new Error('管理者のみ実行できます');
+  const includeEditLogs = !!(opts && opts.includeEditLogs);
   const st = S.store;
-  toast('全データを読み出し中...');
+  toast('バックアップデータを読み出し中...');
   const lists = (await st.colGet('lists', null)).filter(d => !d.data.deleted);
   const evs = (await st.colGet('events', null)).filter(d => !d.data.deleted);
   const boards = await st.colGet('boards', null);
@@ -2248,17 +2551,14 @@ async function exportAll(){
   const counter = await st.docGet('counters', 'serial');
   const staffDocs = await st.colGet('staff', null);
   let reportSummaryDocs = [];
-  try { reportSummaryDocs = await st.colGet('reportSummaries', null); } catch(e){}
-  let auditDocs = [];
-  try {
-    auditDocs = await st.colGet('auditLogs', null, { orderBy: { field: 'at', dir: 'desc' }, limit: 200 });
-    auditDocs.reverse();
-  } catch(e){}
+  try { reportSummaryDocs = (await st.colGet('reportSummaries', null)).filter(r => r.id !== '_meta'); } catch(e){}
   let editLogDocs = [];
-  try {
-    editLogDocs = await st.colGet('listEditLogs', null, { orderBy: { field: 'at', dir: 'desc' }, limit: 500 });
-    editLogDocs.reverse();
-  } catch(e){}
+  if(includeEditLogs){
+    try {
+      editLogDocs = await st.colGet('listEditLogs', null, { orderBy: { field: 'at', dir: 'desc' }, limit: 500 });
+      editLogDocs.reverse();
+    } catch(e){}
+  }
 
   const meta = {}, deliveryEvents = [];
   const outLists = lists.map(d => {
@@ -2292,7 +2592,7 @@ async function exportAll(){
     updatedAt: sd.data.updatedAt
   }));
 
-  return {
+  const out = {
     format: 'production-backup-v2',
     source: 'firestore-production',
     projectId: CFG.firebase.projectId,
@@ -2305,10 +2605,12 @@ async function exportAll(){
     cutSpeeds: settings ? settings.items : [],
     serialCounter: counter ? counter.last : 0,
     reportSummaries: reportSummaryDocs.map(r => stripServer(r.data)),
-    staff: staffList,
-    auditLogs: auditDocs.map(a => a.data),
-    listEditLogs: editLogDocs.map(a => normalizeEditLog(a.id, a.data))
+    staff: staffList
   };
+  if(includeEditLogs){
+    out.listEditLogs = editLogDocs.map(a => normalizeEditLog(a.id, a.data));
+  }
+  return out;
 }
 
 function showRestoreConfirmDialog({ listCount, eventCount, cutSpeedCount, summaryCount, staffDiffs }){
@@ -2528,7 +2830,7 @@ async function restore(data){
 
     if(reportSummaries.length){
       for(const rs of reportSummaries){
-        if(!rs || typeof rs !== 'object' || !isSafeDocId(String(rs.month || ''))) continue;
+        if(!rs || typeof rs !== 'object' || rs.month === '_meta' || !isSafeDocId(String(rs.month || ''))) continue;
         try {
           await st.runTx(async tx => {
             const month = String(rs.month);
@@ -2546,6 +2848,7 @@ async function restore(data){
         } catch(e){}
       }
     }
+    try { await st.runTx(async tx => { tx.delete('reportSummaries', '_meta'); }); } catch(e){}
 
     if(choice.includeStaff && validStaff.length){
       for(const stf of validStaff){
@@ -2647,19 +2950,26 @@ const Sync = {
   exportAll, restore,
   switchTab,
   ensureReportRange,
+  ensureUnloadPage,
   ensureSearchRange: ensureDeliverySearchRange,
   getClosedLists: () => [...S.reportClosedLists.values()],
+  getUnloadClosedLists: () => [...S.unloadClosedLists.values()],
+  hasUnloadMore: () => S.unloadHasMore,
+  isUnloadLoading: () => S.unloadLoading,
   getSearchEvents: () => [...S.searchEvents.values()],
   getReportClosedLists: () => [...S.reportClosedLists.values()],
   getReportSummaries: () => [...S.reportSummaries.values()],
+  getReportSummarizedUpTo: () => S.reportSummarizedUpTo,
   isReportLoading: () => S.reportLoading,
   hasReportRulesWarn: () => S.reportRulesWarn,
   fetchPurgeTargets,
   purgeCompletedLists,
+  cleanupUnusedData,
+  purgeOldEditLogs,
   purgeOldAuditLogs,
   resetAllData,
-  setAuditEnabled(en){ S.enableAudit = !!en; },
-  isAuditEnabled(){ return S.enableAudit; },
+  setAuditEnabled(){ S.enableAudit = false; },
+  isAuditEnabled(){ return false; },
   async logout(){
     stopData();
     if(S.staffUnsub){ try{ S.staffUnsub(); }catch(e){} S.staffUnsub = null; }
