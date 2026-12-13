@@ -2989,6 +2989,7 @@ const Sync = {
     showLogin();
   },
   isAdmin: () => Policy.admin(S.staff),
+  canDeleteList: () => Policy.canDeleteList(S.staff),
   staff: () => S.staff
 };
 

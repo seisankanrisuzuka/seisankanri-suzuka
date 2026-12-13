@@ -471,9 +471,11 @@ body.on-stage .arch-toggle span{display:none}
 .el-list{display:flex;flex-direction:column;gap:4px}
 .el-item{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px;font-size:11.5px;line-height:1.35}
 .el-lbl{display:inline-block;padding:1px 6px;border-radius:4px;background:#e0ecff;color:#1e3a8a;font-weight:700;font-size:11px;white-space:nowrap}
+.el-lbl.el-lbl-del{background:#fee2e2;color:#b91c1c}
 .el-before{color:#64748b;text-decoration:line-through;word-break:break-all}
 .el-arrow{color:#94a3b8;font-weight:700}
 .el-after{color:#0f172a;font-weight:700;background:#fef9c3;padding:0 4px;border-radius:4px;word-break:break-all}
+.el-after.el-after-del{background:#fee2e2;color:#991b1b}
 .el-who{font-weight:700;color:#0f172a}
 .el-who small{display:block;font-weight:400;color:#64748b;font-size:10.5px}
 /* リスト修正モーダル内の部品明細編集 */
@@ -552,9 +554,9 @@ body.on-stage .arch-toggle span{display:none}
 <div class="row no-print"><div class="field"><label>キーワード検索</label><input id="regSearch" placeholder="工程番号・工事名・需要家・納入先・部品名・備考（スペースで複数指定）"></div><div class="field"><label>納期（開始日）</label><input id="regDueStart" type="date"></div><div class="field"><label>納期（終了日）</label><input id="regDueEnd" type="date"></div></div>
 <div class="btn-bar no-print"><button class="btn secondary" type="button" id="regClearBtn">検索を解除</button></div><div id="regCount" class="help" style="margin:6px 0"></div>
 <div id="registerTable" class="tablewrap"></div></div>
-<details class="panel no-print" id="regEditLogPanel"><summary style="cursor:pointer;font-weight:700;font-size:15px">修正履歴ログ <span id="regEditLogSummaryCount" class="help" style="font-weight:400;margin-left:6px"></span></summary><p class="help" style="margin:8px 0">「登録済みリスト」の「修正」から内容を実際に変更した場合のみ、いつ・誰が・何を修正したかを記録します（変更がない場合は記録しません）。初期表示では直近14日分を読み込み、開始日を指定すると過去の履歴も検索できます。「データ管理」タブから古い履歴を削除しない限り保存され続けます。</p>
+<details class="panel no-print" id="regEditLogPanel"><summary style="cursor:pointer;font-weight:700;font-size:15px">修正・削除履歴ログ <span id="regEditLogSummaryCount" class="help" style="font-weight:400;margin-left:6px"></span></summary><p class="help" style="margin:8px 0">「登録済みリスト」の「修正」で内容を実際に変更した場合や、「削除」でリストを削除した場合に、いつ・誰が・何を修正・削除したかを記録します（変更がない場合は記録しません）。初期表示では直近14日分を読み込み、開始日を指定すると過去の履歴も検索できます。「データ管理」タブから古い履歴を削除しない限り保存され続けます。</p>
 <div id="regEditLogWarn" class="alert" style="display:none;margin-bottom:8px"></div>
-<div class="row no-print"><div class="field"><label>キーワード検索</label><input id="regEditLogSearch" placeholder="工程番号・修正者・工事名・修正項目など（スペースで複数指定）"></div><div class="field"><label>修正日（開始日）</label><input id="regEditLogStart" type="date"></div><div class="field"><label>修正日（終了日）</label><input id="regEditLogEnd" type="date"></div></div>
+<div class="row no-print"><div class="field"><label>キーワード検索</label><input id="regEditLogSearch" placeholder="工程番号・担当者・工事名・修正/削除項目など（スペースで複数指定）"></div><div class="field"><label>修正・削除日（開始日）</label><input id="regEditLogStart" type="date"></div><div class="field"><label>修正・削除日（終了日）</label><input id="regEditLogEnd" type="date"></div></div>
 <div class="btn-bar no-print"><button class="btn small secondary" type="button" id="regEditLogClearBtn">検索を解除</button></div>
 <div id="regEditLogCount" class="help" style="margin:6px 0"></div>
 <div id="regEditLogTable" class="tablewrap"></div></details>
@@ -1010,12 +1012,12 @@ function renderEditLogs(){
  if(scnt)scnt.textContent=all.length?`（${all.length}件）`:"";
  const cnt=$("regEditLogCount");
  if(cnt)cnt.textContent=data.length===all.length?`全${all.length}件`:`${data.length}件 / 全${all.length}件`;
- box.innerHTML=data.length?table(["修正日時","修正者","工程番号","需要家 / 工事名 / 納入先","修正内容（変更前 → 変更後）"],data.map(row=>{
-  const chHtml=(row.changes||[]).map(c=>`<div class="el-item"><span class="el-lbl">${esc(c.label||c.field)}</span><span class="el-before">${esc(c.before)}</span><span class="el-arrow">→</span><span class="el-after">${esc(c.after)}</span></div>`).join("");
+ box.innerHTML=data.length?table(["日時","担当者","工程番号","需要家 / 工事名 / 納入先","修正・削除内容（変更前 → 変更後）"],data.map(row=>{
+  const chHtml=(row.changes||[]).map(c=>{const isDel=c.field==="deleted";return `<div class="el-item"><span class="el-lbl${isDel?" el-lbl-del":""}">${esc(c.label||c.field)}</span><span class="el-before">${esc(c.before)}</span><span class="el-arrow">→</span><span class="el-after${isDel?" el-after-del":""}">${esc(c.after)}</span></div>`}).join("");
   const whoHtml=`<span class="el-who">${esc(row.byName||row.byId||"不明")}${row.byId&&row.byName!==row.byId?`<small>ID: ${esc(row.byId)}</small>`:""}</span>`;
   const targetHtml=`${row.customer?`<span class="help">${esc(row.customer)}</span><br>`:""}<b>${esc(row.job||"－")}</b>${row.destination?`<br><span class="help">${esc(row.destination)}</span>`:""}`;
   return `<tr><td style="white-space:nowrap">${esc(formatEditLogDateTime(row.at))}</td><td style="white-space:nowrap">${whoHtml}</td><td><span class="badge">${esc(row.serial)}</span></td><td>${targetHtml}</td><td><div class="el-list">${chHtml}</div></td></tr>`;
- })):'<div class="empty">修正履歴ログはまだありません</div>';
+ })):'<div class="empty">修正・削除履歴ログはまだありません</div>';
  paginateTable("regEditLogTable","regEditLog");
 }
 async function loadEditLogsRange(){
@@ -1746,7 +1748,7 @@ if(!window.__stageEventsBound){
 window.moveStageEntry=moveStageEntry;window.resetStageOrder=resetStageOrder;window.addStageMemo=addStageMemo;window.addStageMemoBefore=addStageMemoBefore;window.updateStageMemo=updateStageMemo;window.deleteStageMemo=deleteStageMemo;window.stageDragStart=stageDragStart;window.stageDrop=stageDrop;
 // (Initial renderAll replaced)
 function showDetails(s){let l=lists.find(x=>x.serial===s);if(!l)return;const procDetails=(l.processes||[]).map(p=>{const st=l.processStatus?.[p];const lb=st==="done"?"完了":st==="started"?"作業中":"未開始";const by=st==="done"&&l.processCompletedBy?.[p]?` / 担当:${l.processCompletedBy[p]}`:"";const dt=st==="done"&&l.processDoneDates?.[p]?` (${l.processDoneDates[p]})`:"";return `${p==="キリ"?"キリ穴":p}:${lb}${by}${dt}`;}).join("、");alert(`工程番号：${l.serial}\n納期：${dueLabel(l)}\n工事名：${l.job}\n納入先：${l.destination}\n必要工程：${procDetails||"なし（全外注）"}\n角重量合計：${fmt(total(l,"weight"))}kg\n枚数：${fmt(total(l,"qty"))}枚\n穴数：${fmt(l.holeCount)}\n穴径：${(l.holeDiameters||[]).join(", ")}\nCSV行数：${l.rows.length}\n備考：${l.deliveryNote!==undefined?l.deliveryNote:longSizeNote(l)}`)}
-function deleteList(s){const target=lists.find(x=>x.serial===s);const label=target?`${s}（${target.job||target.customer||""}）`:s;const isAdm=!!(window.Sync&&window.Sync.isAdmin&&window.Sync.isAdmin());const delNote=isAdm?"削除すると完全に消去され元に戻せず、日報の集計からも除外されます。":"削除すると一覧と日報の集計から除外されます。";if(confirm(`${label} を削除しますか？\n\n※ 誤登録・キャンセル等の削除用です。${delNote}\n※ 完了した注文を日報に残したまま通常画面から隠したい場合は、削除せずに各工程・積み込みを完了にしてください。`)){retireSerial(s);lists=lists.filter(x=>x.serial!==s);save()}}
+function deleteList(s){if(window.Sync&&window.Sync.on&&window.Sync.canDeleteList&&!window.Sync.canDeleteList()){alert("リストの削除権限がありません。\n（社員管理で「リストの削除を許可」がオンになっている担当者または管理者のみ削除できます）");return}const target=lists.find(x=>String(x.serial)===String(s));const label=target?`${s}（${target.job||target.customer||""}）`:s;const isAdm=!!(window.Sync&&window.Sync.isAdmin&&window.Sync.isAdmin());const delNote=isAdm?"削除すると完全に消去され元に戻せず、日報の集計からも除外されます（削除履歴はログに残ります）。":"削除すると一覧と日報の集計から除外されます（削除履歴はログに残ります）。";if(confirm(`${label} を削除しますか？\n\n※ 誤登録・キャンセル等の削除用です。${delNote}\n※ 完了した注文を日報に残したまま通常画面から隠したい場合は、削除せずに各工程・積み込みを完了にしてください。`)){if(target){const fmtProc=a=>(a&&a.length)?a.map(p=>p==="キリ"?"キリ穴":p).join("、"):"なし（全外注）";const sumQ=fmt(total(target,"qty"));const sumW=fmt(Math.round(total(target,"weight")*10)/10);const detailText=`納期:${dueLabel(target)} / 切断:${cutLabel(target)} / 配送:${target.deliveryMethod||"未指定"} / 工程:${fmtProc(target.processes)} / ${(target.rows||[]).length}部品(${sumQ}枚・${sumW}kg)`;recordListEditLog(target,[{field:"deleted",label:"リスト削除",before:detailText,after:"削除済み"}]);}retireSerial(s);lists=lists.filter(x=>String(x.serial)!==String(s));save()}}
 function processUI(){ if($("bulkProcess"))$("bulkProcess").innerHTML=PROCESSES.map(p=>`<option value="${p}">${p}</option>`).join(""); const choices=$("processChoices"); if(choices)choices.innerHTML=PROCESSES.map(p=>`<label><input type="checkbox" value="${p}" ${["切断","キリ"].includes(p)?"checked":""}>${p}</label>`).join("")}
 function parseCSVRaw(text){let first=text.split(/\r?\n/)[0]||"",delimiter=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?";":",",rows=[],row=[],cell="",quoted=false;for(let i=0;i<text.length;i++){let c=text[i];if(c==='"'&&quoted&&text[i+1]==='"'){cell+='"';i++}else if(c==='"')quoted=!quoted;else if(c===delimiter&&!quoted){row.push(cell.trim());cell=""}else if((c==="\n"||c==="\r")&&!quoted){if(c==="\r"&&text[i+1]==="\n")i++;row.push(cell.trim());if(row.some(x=>x!==""))rows.push(row);row=[];cell=""}else cell+=c}row.push(cell.trim());if(row.some(x=>x!==""))rows.push(row);return rows}
 function csvNorm(s){return String(s||"").toLowerCase().replace(/[\s＿_()（）]/g,"")}
