@@ -829,12 +829,11 @@ function num(v){let n=Number(v);return Number.isFinite(n)?n:0}
 function fmt(n){return num(n).toLocaleString("ja-JP",{maximumFractionDigits:2})}
 function processPatternDigit(processes=[]){const names=[...new Set((processes||[]).map(p=>PROCESS_ALIASES[p]||p))].sort();let hash=0;for(const ch of names.join("|"))hash=(hash*31+ch.charCodeAt(0))%10;return String(hash)}
 async function serialAsync(processes=[]){
-  if(window.Sync&&window.Sync.on&&window.Sync.nextSerial){
-    try {
-      return await window.Sync.nextSerial();
-    } catch(e) {
-      console.warn("Sync nextSerial failed, falling back to local:", e);
+  if(IS_FS_MODE || (window.Sync&&window.Sync.on&&window.Sync.nextSerial)){
+    if(!(window.Sync&&window.Sync.on&&window.Sync.nextSerial)){
+      throw new Error("クラウド同期の接続準備ができていません。画面を再読み込みしてログイン状態を確認してください。");
     }
+    return await window.Sync.nextSerial();
   }
   return serial(processes);
 }
@@ -1959,6 +1958,7 @@ $("importCsvBtn").onclick=async()=>{
  const isFullyOutsourced=processesRaw.length===0;
  if(!job&&!destination){$("registerMsg").textContent="工事名または納入先を入力してください。";return}
  if(btn)btn.disabled=true;
+ let added=0,updated=0,skipped=0,rowsCount=0;const importedSerials=[];
  try{
   const duplicates=[];let newFilesCount=0;
   for(const item of pendingCsvFiles){
@@ -1974,7 +1974,6 @@ $("importCsvBtn").onclick=async()=>{
     return;
    }
   }
-  let added=0,updated=0,skipped=0,rowsCount=0;const importedSerials=[];
   for(const item of pendingCsvFiles){const rows=item.rows.map(e=>({...e.row,processType:selectedCutMethod||e.row.processType||(isFullyOutsourced?"外注":"")}));if(!rows.length){skipped++;continue}rowsCount+=rows.length;
     const sourceFile=item.file.name.replace(/\.csv$/i,"");
     // Keep filename as a stable identifier so repeated imports update the same list.
@@ -1991,6 +1990,11 @@ $("importCsvBtn").onclick=async()=>{
   $("registerMsg").innerHTML=`<div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:10px 12px;color:#166534"><div style="font-weight:700;font-size:13px;margin-bottom:4px">取込完了：${pendingCsvFiles.length}ファイル、部材 ${rowsCount}行（新規 ${added}リスト ／ 更新 ${updated}リスト${skipped?` ／ スキップ ${skipped}件`:""}）</div>${importedSerials.length?`<div style="margin:6px 0">${serialBadgesHtml}</div>`:""}</div>`;
   pendingCsvFiles=[];renderHoleEntryForms();$("csvFile").value="";
   if(added+updated>0)showRegisterResultModal(`登録完了しました（新規 ${added}リスト、更新 ${updated}リスト）`,importedSerials);
+ }catch(err){
+  if(added+updated>0)save();
+  const msg=(err&&err.message)?err.message:"登録処理中にエラーが発生しました。";
+  $("registerMsg").innerHTML=`<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 12px;color:#991b1b;font-weight:700">${esc(msg)}</div>`;
+  alert(msg);
  }finally{if(btn)btn.disabled=false;}
 };
 function showRegisterResultModal(summaryText,items,footerNote=""){
@@ -2047,6 +2051,10 @@ $('saveManualListBtn').addEventListener('click',async()=>{
   const serialVal=await serialAsync(processes);rows.forEach((r,i)=>r._rowId=`${serialVal}::${r.name||'row'}::${i}`);
   const l={serial:serialVal,sourceFile:'手入力',due,dueStart:due,dueEnd:dueEnd||due,deliveryMethod,cutMethod:cutMethod||(!processes.length?'外注':''),fullyOutsourced:processes.length===0,job,customer,destination,processes,rows,processOrder:{},holeCount,holeDiameters,processStatus:{},processDates:{},processCompletedBy:{},piles:null,pileItems:[],loads:[],delivered:false,createdAt:new Date().toISOString()};l.processes.forEach(p=>l.processStatus[p]='pending');const manualNote=$('manualNote').value.trim();if(manualNote)l.deliveryNote=manualNote;lists.push(l);save();
   $('manualEntryMsg').textContent=`登録しました。工程番号：${serialVal}`;saveManualDefaults();showRegisterResultModal('手入力リストを登録しました',[{serial:serialVal,name:job||destination||'手入力',mode:'新規'}],'入力内容は次の登録用に残してあります。');
+ }catch(err){
+  const msg=(err&&err.message)?err.message:'工程番号の採番に失敗しました。';
+  $('manualEntryMsg').textContent=msg;
+  alert(msg);
  }finally{if(btn)btn.disabled=false;}
 });
 

@@ -884,22 +884,30 @@ function pushSettings(){ return chain(S.q, 'settings', async () => {
   }
 });}
 
-/* ---------- 工程番号採番（重複完全防止） ---------- */
+/* ---------- 工程番号採番（重複完全防止・S99999到達後はS00001〜の空き番号へ安全周回） ---------- */
 async function nextSerial(){
   if(!Policy.hasTab(S.staff, 'register')) throw new Error('リスト登録の権限がありません（「リスト登録」タブの許可が必要です）');
+  const MAX_NUM = 99999;
+  const MAX_SCAN = 500;
   let n = 0;
   await S.store.runTx(async tx => {
     const c = await tx.get('counters', 'serial');
-    let last = (c && c.last) || 0;
-    for(let t = 0; t < 200; t++){
-      last++;
-      if(last > 99999) throw new Error('工程番号の上限（S99999）に達しました');
-      const ex = await tx.get('lists', 'S' + String(last).padStart(5, '0'));
-      if(!ex) break;
+    let cur = (c && typeof c.last === 'number' && Number.isInteger(c.last)) ? c.last : 0;
+    if(cur < 0 || cur > MAX_NUM) cur = 0;
+    let found = false;
+    for(let t = 0; t < MAX_SCAN; t++){
+      cur = (cur >= MAX_NUM) ? 1 : (cur + 1);
+      const id = 'S' + String(cur).padStart(5, '0');
+      if(S.pendingCreate.has(id)) continue;
+      const ex = await tx.get('lists', id);
+      if(!ex){ found = true; break; }
     }
-    if(c) tx.update('counters', 'serial', [{ p: ['last'], v: last }]);
-    else tx.set('counters', 'serial', { last });
-    n = last;
+    if(!found){
+      throw new Error(`工程番号の空きが見つかりませんでした（直近${MAX_SCAN}件が使用中、または未整理の削除済みデータが残っています）。管理者に古い完了リストの整理をご相談ください。`);
+    }
+    if(c) tx.update('counters', 'serial', [{ p: ['last'], v: cur }]);
+    else tx.set('counters', 'serial', { last: cur });
+    n = cur;
   });
   const id = 'S' + String(n).padStart(5, '0');
   S.pendingCreate.add(id);
