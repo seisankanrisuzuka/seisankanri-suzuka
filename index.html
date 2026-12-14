@@ -27,7 +27,7 @@ input[type=checkbox]{width:auto}
 .field{min-width:140px;flex:1;margin-bottom:10px}
 button{cursor:pointer;font:inherit}
 .btn{border:0;border-radius:9px;padding:10px 14px;background:var(--blue);color:white;font-weight:700}
-.btn.secondary{background:#e8eef6;color:#26384d}.btn.teal{background:var(--teal)}.btn.danger{background:#fee2e2;color:#991b1b}.btn.small{padding:6px 9px;font-size:12px}
+.btn.secondary{background:#e8eef6;color:#26384d}.btn.teal{background:var(--teal)}.btn.green{background:#15803d;color:#fff}.btn.danger{background:#fee2e2;color:#991b1b}.btn.small{padding:6px 9px;font-size:12px}
 .help{color:var(--muted);font-size:12px;line-height:1.6}
 .tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:620px;font-size:11px}th,td{text-align:left;padding:4px 5px;border-bottom:1px solid #e5eaf0;vertical-align:top}th{position:sticky;top:0;z-index:2}.pagination{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0;padding:7px 9px;background:#f8fafc;border:1px solid var(--line);border-radius:8px;font-size:12px}.pagination select{width:auto;padding:5px 8px}.pagination .btn{padding:5px 9px}.bulk-datebar{display:flex;align-items:end;gap:10px;flex-wrap:wrap;padding:10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;margin:10px 0}.bulk-datebar .field{min-width:170px;max-width:230px;margin:0}.bulk-datebar .btn{flex:0 0 auto}.prod-select-all-btn{background:#fff!important;color:#64748b!important;border:1px solid #cbd5e1!important;font-weight:600!important;font-size:11px!important;padding:5px 9px!important;border-radius:7px!important}.prod-select-all-btn:hover:not(:disabled){background:#f8fafc!important;color:#334155!important;border-color:#94a3b8!important}.prod-select-all-btn:disabled{opacity:.45;cursor:not-allowed}th{background:#f8fafc;color:#475569;font-size:12px;white-space:nowrap}
 .badge{display:inline-block;border-radius:999px;padding:4px 8px;font-size:11px;font-weight:700;background:#e2e8f0;color:#334155}.badge.green{background:#dcfce7;color:#166534}.badge.yellow{background:#fef3c7;color:#92400e}.badge.red{background:#fee2e2;color:#991b1b}.badge.blue{background:#dbeafe;color:#1d4ed8}.badge.purple{background:#ede9fe;color:#6d28d9}.badge.orange{background:#ffedd5;color:#c2410c}
@@ -570,22 +570,22 @@ body.on-stage .arch-toggle span{display:none}
 <div class="bulk-datebar no-print"><div class="field"><label>一括設定する工程</label><select id="bulkProcess"></select></div><div class="field"><label>一括設定する作業日</label><input id="bulkWorkDate" type="date"></div><button class="btn" type="button" onclick="bulkSetWorkDate()">チェックした工事に一括反映</button><button id="prodSelectVisibleBtn" class="btn small secondary prod-select-all-btn" type="button" onclick="toggleSelectVisibleProd()">表示中を一括選択</button><span class="help">一覧の左端で工事を選択。選んだ工程が登録されている工事だけに反映します。</span></div><div id="prodTable" class="tablewrap"></div></div>
 </section>
 <section id="stage-cut" class="page">
-<div class="panel"><h2>切断工程一覧</h2><p class="help">未完了の工事リストを表示します。初回は納期順、手動変更後は加工順を保存します。メモ行も追加できます。</p><div class="stage-toolbar no-print"><label class="inline-check" style="display:inline-flex;align-items:center;gap:5px;margin:0"><input type="checkbox" id="excludeDone-切断" onchange="setStageExcludeDone('切断',this.checked)"> 完了を除く</label><input type="search" id="stageKw-切断" class="stage-kw" placeholder="キーワード検索（工程番号・工事名・部品名など）" oninput="renderStages()"><button class="btn small teal" onclick="printStage('切断')">印刷</button></div><div id="stage-cut-table" class="tablewrap stage-table"></div></div>
+<div class="panel"><h2>切断工程一覧</h2><p class="help">未完了の工事リストを表示します。初回は納期順、手動変更後は加工順を保存します。メモ行も追加できます。</p><div class="stage-toolbar no-print"><label class="inline-check" style="display:inline-flex;align-items:center;gap:5px;margin:0"><input type="checkbox" id="excludeDone-切断" onchange="setStageExcludeDone('切断',this.checked)"> 完了を除く</label><input type="search" id="stageKw-切断" class="stage-kw" placeholder="キーワード検索（工程番号・工事名・部品名など）" oninput="renderStages()"><button class="btn small teal" onclick="printStage('切断')">印刷</button><button class="btn small green" onclick="exportStageExcel('切断')">EXCEL出力</button></div><div id="stage-cut-table" class="tablewrap stage-table"></div></div>
 </section>
 <section id="stage-bandsaw" class="page">
-<div class="panel"><h2>バンドソー工程一覧</h2><p class="help">納期が早い順で表示します。順番を変更すると、この工程の手動順として保存されます。メモ行も追加できます。</p><div class="stage-toolbar no-print"><button class="btn small secondary memo-add" onclick="addStageMemo('バンドソー')">メモ追加</button><label class="inline-check" style="display:inline-flex;align-items:center;gap:5px;margin:0"><input type="checkbox" id="excludeDone-バンドソー" onchange="setStageExcludeDone('バンドソー',this.checked)"> 完了を除く</label><input type="search" id="stageKw-バンドソー" class="stage-kw" placeholder="キーワード検索（工程番号・工事名・部品名など）" oninput="renderStages()"><button class="btn small teal" onclick="printStage('バンドソー')">印刷</button></div><div id="stage-bandsaw-table" class="tablewrap stage-table"></div></div>
+<div class="panel"><h2>バンドソー工程一覧</h2><p class="help">納期が早い順で表示します。順番を変更すると、この工程の手動順として保存されます。メモ行も追加できます。</p><div class="stage-toolbar no-print"><button class="btn small secondary memo-add" onclick="addStageMemo('バンドソー')">メモ追加</button><label class="inline-check" style="display:inline-flex;align-items:center;gap:5px;margin:0"><input type="checkbox" id="excludeDone-バンドソー" onchange="setStageExcludeDone('バンドソー',this.checked)"> 完了を除く</label><input type="search" id="stageKw-バンドソー" class="stage-kw" placeholder="キーワード検索（工程番号・工事名・部品名など）" oninput="renderStages()"><button class="btn small teal" onclick="printStage('バンドソー')">印刷</button><button class="btn small green" onclick="exportStageExcel('バンドソー')">EXCEL出力</button></div><div id="stage-bandsaw-table" class="tablewrap stage-table"></div></div>
 </section>
 <section id="stage-kiri" class="page">
-<div class="panel"><h2>キリ穴工程一覧</h2><p class="help">納期が早い順で表示します。順番を変更すると、この工程の手動順として保存されます。備考は部材ごとに保存されます。</p><div class="stage-toolbar no-print"><button class="btn small secondary memo-add" onclick="addStageMemo('キリ')">メモ追加</button><label class="inline-check" style="display:inline-flex;align-items:center;gap:5px;margin:0"><input type="checkbox" id="excludeDone-キリ" onchange="setStageExcludeDone('キリ',this.checked)"> 完了を除く</label><input type="search" id="stageKw-キリ" class="stage-kw" placeholder="キーワード検索（工程番号・工事名・部品名など）" oninput="renderStages()"><button class="btn small teal" onclick="printStage('キリ')">印刷</button></div><div id="stage-kiri-table" class="tablewrap stage-table"></div></div>
+<div class="panel"><h2>キリ穴工程一覧</h2><p class="help">納期が早い順で表示します。順番を変更すると、この工程の手動順として保存されます。備考は部材ごとに保存されます。</p><div class="stage-toolbar no-print"><button class="btn small secondary memo-add" onclick="addStageMemo('キリ')">メモ追加</button><label class="inline-check" style="display:inline-flex;align-items:center;gap:5px;margin:0"><input type="checkbox" id="excludeDone-キリ" onchange="setStageExcludeDone('キリ',this.checked)"> 完了を除く</label><input type="search" id="stageKw-キリ" class="stage-kw" placeholder="キーワード検索（工程番号・工事名・部品名など）" oninput="renderStages()"><button class="btn small teal" onclick="printStage('キリ')">印刷</button><button class="btn small green" onclick="exportStageExcel('キリ')">EXCEL出力</button></div><div id="stage-kiri-table" class="tablewrap stage-table"></div></div>
 </section>
 <section id="stage-shot" class="page">
-<div class="panel"><h2>ショット工程一覧</h2><p class="help">納期が早い順で表示します。順番を変更すると、この工程の手動順として保存されます。備考は部材ごとに保存されます。</p><div class="stage-toolbar no-print"><button class="btn small secondary memo-add" onclick="addStageMemo('ショット')">メモ追加</button><label class="inline-check" style="display:inline-flex;align-items:center;gap:5px;margin:0"><input type="checkbox" id="excludeDone-ショット" onchange="setStageExcludeDone('ショット',this.checked)"> 完了を除く</label><input type="search" id="stageKw-ショット" class="stage-kw" placeholder="キーワード検索（工程番号・工事名・部品名など）" oninput="renderStages()"><button class="btn small teal" onclick="printStage('ショット')">印刷</button></div><div id="stage-shot-table" class="tablewrap stage-table"></div></div>
+<div class="panel"><h2>ショット工程一覧</h2><p class="help">納期が早い順で表示します。順番を変更すると、この工程の手動順として保存されます。備考は部材ごとに保存されます。</p><div class="stage-toolbar no-print"><button class="btn small secondary memo-add" onclick="addStageMemo('ショット')">メモ追加</button><label class="inline-check" style="display:inline-flex;align-items:center;gap:5px;margin:0"><input type="checkbox" id="excludeDone-ショット" onchange="setStageExcludeDone('ショット',this.checked)"> 完了を除く</label><input type="search" id="stageKw-ショット" class="stage-kw" placeholder="キーワード検索（工程番号・工事名・部品名など）" oninput="renderStages()"><button class="btn small teal" onclick="printStage('ショット')">印刷</button><button class="btn small green" onclick="exportStageExcel('ショット')">EXCEL出力</button></div><div id="stage-shot-table" class="tablewrap stage-table"></div></div>
 </section>
 <section id="stage-bevel" class="page">
-<div class="panel"><h2>開先工程一覧</h2><p class="help">納期が早い順で表示します。順番を変更すると、この工程の手動順として保存されます。備考は部材ごとに保存されます。</p><div class="stage-toolbar no-print"><button class="btn small secondary memo-add" onclick="addStageMemo('開先')">メモ追加</button><label class="inline-check" style="display:inline-flex;align-items:center;gap:5px;margin:0"><input type="checkbox" id="excludeDone-開先" onchange="setStageExcludeDone('開先',this.checked)"> 完了を除く</label><input type="search" id="stageKw-開先" class="stage-kw" placeholder="キーワード検索（工程番号・工事名・部品名など）" oninput="renderStages()"><button class="btn small teal" onclick="printStage('開先')">印刷</button></div><div id="stage-bevel-table" class="tablewrap stage-table"></div></div>
+<div class="panel"><h2>開先工程一覧</h2><p class="help">納期が早い順で表示します。順番を変更すると、この工程の手動順として保存されます。備考は部材ごとに保存されます。</p><div class="stage-toolbar no-print"><button class="btn small secondary memo-add" onclick="addStageMemo('開先')">メモ追加</button><label class="inline-check" style="display:inline-flex;align-items:center;gap:5px;margin:0"><input type="checkbox" id="excludeDone-開先" onchange="setStageExcludeDone('開先',this.checked)"> 完了を除く</label><input type="search" id="stageKw-開先" class="stage-kw" placeholder="キーワード検索（工程番号・工事名・部品名など）" oninput="renderStages()"><button class="btn small teal" onclick="printStage('開先')">印刷</button><button class="btn small green" onclick="exportStageExcel('開先')">EXCEL出力</button></div><div id="stage-bevel-table" class="tablewrap stage-table"></div></div>
 </section>
 <section id="stage-bend" class="page">
-<div class="panel"><h2>曲げ工程一覧</h2><p class="help">納期が早い順で表示します。順番を変更すると、この工程の手動順として保存されます。メモ行も追加できます。</p><div class="stage-toolbar no-print"><button class="btn small secondary memo-add" onclick="addStageMemo('曲げ')">メモ追加</button><label class="inline-check" style="display:inline-flex;align-items:center;gap:5px;margin:0"><input type="checkbox" id="excludeDone-曲げ" onchange="setStageExcludeDone('曲げ',this.checked)"> 完了を除く</label><input type="search" id="stageKw-曲げ" class="stage-kw" placeholder="キーワード検索（工程番号・工事名・部品名など）" oninput="renderStages()"><button class="btn small teal" onclick="printStage('曲げ')">印刷</button></div><div id="stage-bend-table" class="tablewrap stage-table"></div></div>
+<div class="panel"><h2>曲げ工程一覧</h2><p class="help">納期が早い順で表示します。順番を変更すると、この工程の手動順として保存されます。メモ行も追加できます。</p><div class="stage-toolbar no-print"><button class="btn small secondary memo-add" onclick="addStageMemo('曲げ')">メモ追加</button><label class="inline-check" style="display:inline-flex;align-items:center;gap:5px;margin:0"><input type="checkbox" id="excludeDone-曲げ" onchange="setStageExcludeDone('曲げ',this.checked)"> 完了を除く</label><input type="search" id="stageKw-曲げ" class="stage-kw" placeholder="キーワード検索（工程番号・工事名・部品名など）" oninput="renderStages()"><button class="btn small teal" onclick="printStage('曲げ')">印刷</button><button class="btn small green" onclick="exportStageExcel('曲げ')">EXCEL出力</button></div><div id="stage-bend-table" class="tablewrap stage-table"></div></div>
 </section>
 <section id="loading" class="page">
 <div class="panel no-print"><h2>積み込み対象を検索</h2><div class="row"><div class="field"><label>納期（開始日）</label><input id="loadDueStart" type="date"></div><div class="field"><label>納期（終了日）</label><input id="loadDueEnd" type="date"></div><div class="field"><label>工事名・工程番号・部品名（キーワード）</label><input id="loadJobSearch" placeholder="工事名・工程番号・部品名の一部"></div><div class="field"><label>納入先（キーワード）</label><input id="loadDestSearch" placeholder="納入先の一部"></div><div class="field"><label>配送方法</label><select id="loadMethodSearch"><option value="">すべて</option><option>配達</option><option>本社引取</option><option>亀山引取</option><option>宅配便</option><option>傭車(宵積み)</option><option>傭車(当日積み)</option></select></div></div><div class="btn-bar"><button class="btn" id="loadSearchBtn">検索</button><button class="btn secondary" id="loadClearBtn">解除</button></div></div>
@@ -1682,7 +1682,157 @@ function printStage(process){
  area.innerHTML=`<h1>${esc(process)}工程一覧</h1><div class="print-meta">印刷日：${new Date().toLocaleDateString("ja-JP")}　対象：${count}件${stageExcludeDone[process]?"（完了を除く）":"（全件）"}</div>${sections.join("")||"<p>対象リストはありません</p>"}`;
  setPrintPage("");document.body.dataset.printMode="stage";document.title=`${process}工程一覧`;window.print();
 }
-window.setStageExcludeDone=setStageExcludeDone;window.printStage=printStage;
+function buildStageExcelSheet(process,sheetName,title,ents){
+ const isKiri=process==="キリ",isBevel=process==="開先";
+ const printEntries=ents.filter(x=>x.type==="memo"?!!String(x.text||"").trim():(x.type==="list"&&x.l&&stageFilterOk(process,x.l)&&(!stageExcludeDone[process]||(x.l.processStatus?.[process]||"pending")!=="done")));
+ const headers=["No.","納期","作業日","需要家","工事名","納入先","工程番号","枚数","角重量","切断方法"];
+ const colWidths=[4.8,8.5,7.8,13.5,22.0,16.5,9.5,8.2,10.5,11.0];
+ if(isBevel){headers.push("板厚");colWidths.push(14.0);}
+ if(isKiri){headers.push("穴数","穴径(mm)");colWidths.push(8.5,14.5);}
+ headers.push("必要工程","備考","状態");
+ colWidths.push(16.0,18.0,8.0);
+ const lastCol=headers.length,lastColLet=xlsxColName(lastCol);
+ const kwRaw=String($("stageKw-"+process)?.value||"").trim();
+ const listItems=printEntries.filter(x=>x.type==="list").map(x=>x.l);
+ const metaText=`出力日：${todayStr().replace(/-/g,"/")}　／　対象：${listItems.length}件${stageExcludeDone[process]?"（完了を除く）":"（全件）"}${kwRaw?`　／　検索：${kwRaw}`:""}`;
+ const rows=[
+  {r:1,ht:20,cells:headers.map((_,i)=>i===0?{c:1,t:"s",v:title||`${process}工程一覧`,st:14}:{c:i+1,t:"b",st:14})},
+  {r:2,ht:14,cells:headers.map((_,i)=>i===0?{c:1,t:"s",v:metaText,st:15}:{c:i+1,t:"b",st:15})},
+  {r:3,ht:17,cells:headers.map((h,i)=>({c:i+1,t:"s",v:h,st:(i===7||i===8||(isKiri&&headers[i]==="穴数"))?17:16}))}
+ ];
+ const merges=[`A1:${lastColLet}1`,`A2:${lastColLet}2`];
+ let curRow=4,listNo=0,sumQty=0,sumW=0,sumHoles=0;
+ const dataRows=[];
+ if(!printEntries.length){
+  rows.push({r:curRow,ht:16,cells:headers.map((_,i)=>i===0?{c:1,t:"s",v:"対象リストはありません",st:19}:{c:i+1,t:"b",st:19})});
+  merges.push(`A${curRow}:${lastColLet}${curRow}`);
+  curRow++;
+ }else{
+  printEntries.forEach(x=>{
+   if(x.type==="memo"){
+    const text=String(x.text||"");
+    const mLines=Math.max(1,Math.ceil(xlsxTextWidth(text)/140));
+    const ht=Math.max(14,Math.round((mLines*10.5+3)*10)/10);
+    rows.push({r:curRow,ht,cells:headers.map((_,i)=>i===0?{c:1,t:"s",v:text,st:22}:{c:i+1,t:"b",st:22})});
+    merges.push(`A${curRow}:${lastColLet}${curRow}`);
+    curRow++;
+    return;
+   }
+   const no=++listNo,l=x.l;
+   const dueTxt=dueLabel(l);
+   const wdTxt=shortDate(l.processDates?.[process])||"－";
+   const custTxt=l.customer||"";
+   const jobTxt=l.job||"";
+   const destTxt=l.destination||"";
+   const serialTxt=String(l.serial||"");
+   const qtyVal=num(total(l,"qty"));
+   const wVal=Math.round(num(total(l,"weight")));
+   const cutTxt=cutLabel(l);
+   const procTxt=stageProcessesText(l);
+   const noteTxt=l.processNotes?.[process]||"";
+   const stTxt=processState(l.processStatus?.[process]||"pending");
+   sumQty+=qtyVal;sumW+=wVal;dataRows.push(curRow);
+   const vals=[String(no),dueTxt,wdTxt,custTxt,jobTxt,destTxt,serialTxt,fmt(qtyVal)+" 枚",fmt(wVal)+" kg",cutTxt];
+   const cells=[
+    {c:1,t:"n",v:no,st:19},
+    {c:2,t:"s",v:dueTxt,st:19},
+    {c:3,t:"s",v:wdTxt,st:19},
+    {c:4,t:"s",v:custTxt,st:18},
+    {c:5,t:"s",v:jobTxt,st:18},
+    {c:6,t:"s",v:destTxt,st:18},
+    {c:7,t:"s",v:serialTxt,st:19},
+    {c:8,t:"n",v:qtyVal,st:20},
+    {c:9,t:"n",v:wVal,st:21},
+    {c:10,t:"s",v:cutTxt,st:19}
+   ];
+   let ci=11;
+   if(isBevel){
+    const tt=thkText(l);
+    vals.push(tt);
+    cells.push({c:ci++,t:"s",v:tt,st:19});
+   }
+   if(isKiri){
+    const hCnt=num(l.holeCount||0),hDia=(l.holeDiameters||[]).join(", ")||"－";
+    sumHoles+=hCnt;
+    vals.push(fmt(hCnt)+"穴",hDia);
+    cells.push({c:ci++,t:"n",v:hCnt,st:5},{c:ci++,t:"s",v:hDia,st:19});
+   }
+   vals.push(procTxt,noteTxt,stTxt);
+   cells.push({c:ci++,t:"s",v:procTxt,st:18},{c:ci++,t:"s",v:noteTxt,st:18},{c:ci++,t:"s",v:stTxt,st:19});
+   const maxW=[6,12,10,20,30,24,12,12,14,14];
+   if(isBevel)maxW.push(20);
+   if(isKiri)maxW.push(11,22);
+   maxW.push(24,28,10);
+   vals.forEach((v,idx)=>{colWidths[idx]=Math.max(colWidths[idx],Math.min(maxW[idx],Math.ceil(xlsxTextWidth(v)*0.9+1.2)));});
+   let maxLines=1;
+   [3,4,5,lastCol-3,lastCol-2].forEach(idx=>{maxLines=Math.max(maxLines,Math.ceil(xlsxTextWidth(vals[idx])/(colWidths[idx]*1.05)));});
+   if(isKiri)maxLines=Math.max(maxLines,Math.ceil(xlsxTextWidth(vals[11])/(colWidths[11]*1.05)));
+   const ht=Math.max(14,Math.round((maxLines*10.5+3)*10)/10);
+   rows.push({r:curRow,ht,cells});
+   curRow++;
+  });
+  if(dataRows.length>0){
+   const holeCol=isKiri?11:0;
+   rows.push({r:curRow,ht:17,cells:headers.map((_,i)=>{
+    const c=i+1;
+    if(i===0)return{c:1,t:"s",v:"合計",st:23};
+    if(c===8)return{c:8,t:"f",f:`SUM(${xlsxRefsExpr("H",dataRows)})`,v:sumQty,st:24};
+    if(c===9)return{c:9,t:"f",f:`SUM(${xlsxRefsExpr("I",dataRows)})`,v:sumW,st:25};
+    if(holeCol&&c===holeCol)return{c:holeCol,t:"f",f:`SUM(${xlsxRefsExpr(xlsxColName(holeCol),dataRows)})`,v:sumHoles,st:8};
+    return{c,t:"b",st:23};
+   })});
+   merges.push(`A${curRow}:G${curRow}`);
+   curRow++;
+  }
+ }
+ const dayRows=stageDaySummary(process,listItems);
+ if(dayRows.length){
+  curRow++;
+  const dayHeaders=["作業日","件数","枚数","角重量"];
+  if(isKiri)dayHeaders.push("穴数","穴径(mm)");
+  if(isBevel)dayHeaders.push("25mm以下(枚)","28mm以上(枚)");
+  const dLastLet=xlsxColName(dayHeaders.length);
+  rows.push({r:curRow,ht:17,cells:dayHeaders.map((_,i)=>i===0?{c:1,t:"s",v:"作業日別 集計",st:11}:{c:i+1,t:"b",st:11})});
+  merges.push(`A${curRow}:${dLastLet}${curRow}`);
+  curRow++;
+  rows.push({r:curRow,ht:16,cells:dayHeaders.map((h,i)=>({c:i+1,t:"s",v:h,st:(i===1||i===2||i===3||(isKiri&&i===4)||(isBevel&&(i===4||i===5)))?17:16}))});
+  curRow++;
+  dayRows.forEach(dr=>{
+   colWidths[0]=Math.max(colWidths[0],Math.min(10,Math.ceil(xlsxTextWidth(dr.label)*0.9+1.2)));
+   const dCells=[
+    {c:1,t:"s",v:dr.label,st:19},
+    {c:2,t:"n",v:dr.count,st:5},
+    {c:3,t:"n",v:dr.qty,st:20},
+    {c:4,t:"n",v:Math.round(dr.weight),st:21}
+   ];
+   if(isKiri)dCells.push({c:5,t:"n",v:dr.holes,st:5},{c:6,t:"s",v:dr.dias||"－",st:19});
+   if(isBevel)dCells.push({c:5,t:"n",v:dr.low,st:20},{c:6,t:"n",v:dr.high,st:20});
+   rows.push({r:curRow,ht:15,cells:dCells});
+   curRow++;
+  });
+ }
+ return {sheetName,colWidths,rows,merges,landscape:true,compactMargins:true,hasRows:!!printEntries.length};
+}
+function exportStageExcel(process){
+ const sheets=[];
+ if(process==="切断"){
+  const groups=stageCutGroups();
+  migrateCutMemos(groups);
+  groups.forEach(g=>{
+   const sh=buildStageExcelSheet(process,`切断-${g}`,`切断-${g} 工程一覧`,stageEntries(process,g));
+   if(sh.hasRows)sheets.push(sh);
+  });
+  if(!sheets.length)sheets.push(buildStageExcelSheet(process,"切断","切断工程一覧",[]));
+ }else{
+  const sheetTitle=process==="キリ"?"キリ穴工程一覧":`${process}工程一覧`;
+  sheets.push(buildStageExcelSheet(process,process==="キリ"?"キリ穴":process,sheetTitle,stageEntries(process,null)));
+ }
+ const slugMap={"切断":"setsudan","バンドソー":"bandsaw","キリ":"kiri","ショット":"shot","開先":"kaisaki","曲げ":"mage"};
+ const slug=slugMap[process]||"stage";
+ const bytes=xlsxBuildTableWorkbook(sheets);
+ xlsxDownloadBytes(bytes,`koutei_${slug}_${todayStr()}.xlsx`);
+}
+window.setStageExcludeDone=setStageExcludeDone;window.printStage=printStage;window.exportStageExcel=exportStageExcel;
 /* 作業日（工程管理で入力）ごとの 件数・枚数・重量（キリ穴は穴数・穴径も） */
 /* 開先工程：板厚 25mm以下 / 28mm以上 の判定（25mm超28mm未満は「25mm超28mm未満」扱い） */
 function thkOf(r){const n=parseFloat(String(r?.thickness??"").normalize("NFKC").replace(/,/g,""));return Number.isFinite(n)?n:null}
