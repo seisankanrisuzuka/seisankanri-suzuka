@@ -698,7 +698,7 @@ body.on-stage .arch-toggle span{display:none}
 <div id="cutSpeedTable"></div>
 <div class="btn-bar"><button class="btn secondary" type="button" id="cutSpeedAdd">行を追加</button><button class="btn secondary" type="button" id="cutSpeedReset">デフォルトに戻す</button></div>
 <div id="cutSpeedMsg" class="help" style="margin-top:6px"></div></details>
-<div class="panel"><h2>材質・板厚ごとの角重量</h2><p class="help">指定した納期期間内の部材を、材質と板厚ごとに集計します。重量は個数×角重量です。</p><label class="inline-check" style="display:inline-flex;align-items:center;gap:7px;margin:8px 0 12px"><input id="planExcludeCutDone" type="checkbox" onchange="renderPlan()"> 切断完了を除く</label><div id="planMaterialSummary"></div></div>
+<div class="panel"><h2>材質・板厚ごとの角重量</h2><p class="help">指定した納期期間内の部材を、材質と板厚ごとに集計します。重量は個数×角重量です。</p><div style="display:flex;flex-wrap:wrap;gap:14px;margin:8px 0 12px"><label class="inline-check" style="display:inline-flex;align-items:center;gap:7px"><input id="planExcludeCutDone" type="checkbox" onchange="renderPlan()"> 切断完了を除く</label><label class="inline-check" style="display:inline-flex;align-items:center;gap:7px"><input id="planExcludeOutsourced" type="checkbox" onchange="renderPlan()"> 外注を除く</label></div><div id="planMaterialSummary"></div></div>
 </section>
 <section id="settings" class="page">
 <div class="panel"><h2>データのバックアップ</h2><div class="row"><button class="btn" id="exportBtn">JSONを書き出す</button><div class="field"><label>バックアップJSONを読み込む</label><button class="btn secondary" type="button" id="importPickBtn" style="width:100%">ファイルを選択</button><input id="importFile" type="file" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" tabindex="-1"><div class="help" id="importFileName" style="margin-top:4px"></div></div></div><label class="inline-check" style="display:inline-flex;align-items:center;gap:6px;margin:8px 0 4px;font-size:12.5px"><input type="checkbox" id="exportIncludeEditLogs" style="width:auto"> 修正履歴ログもJSONに含める（読取回数が増えます・通常の復元には不要）</label><div id="backupMsg" class="help"></div></div>
@@ -1518,10 +1518,15 @@ function renderPlan(){
  const inRange=activeLists().filter(l=>overlapsDue(l,start,end));
  const excludeProcessDone=!!$("planExcludeProcessDone")?.checked;
  const excludeCutDone=!!$("planExcludeCutDone")?.checked;
+ const excludeOutsourced=!!$("planExcludeOutsourced")?.checked;
  const processRows=PROCESSES.map(p=>{let ls=inRange.filter(l=>(l.processes||[]).includes(p)&&(!excludeProcessDone||(l.processStatus?.[p]||"pending")!=="done"));return `<tr><td>${esc(p)}</td><td>${ls.length}リスト</td><td>${fmt(ls.reduce((a,l)=>a+total(l,"weight"),0))} kg</td><td>${fmt(ls.reduce((a,l)=>a+total(l,"qty"),0))}枚</td><td>${fmt(ls.reduce((a,l)=>a+num(l.holeCount),0))}穴</td><td>${[...new Set(ls.flatMap(l=>l.holeDiameters||[]))].map(esc).join(", ")||"－"}</td></tr>`}).join("");
  $("planResults").innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 12px"><label style="display:inline-flex;align-items:center;gap:7px"><input id="planExcludeProcessDone" type="checkbox" ${excludeProcessDone?"checked":""} onchange="renderPlan()"> 完了を除く</label></div><p class="help">納期 ${esc(start||"指定なし")} ～ ${esc(end||"指定なし")}：${inRange.length}件</p>`+table(["工程","対象リスト","角重量合計","枚数合計","穴数合計","穴径の種類"],processRows);
- const materialLists=inRange.filter(l=>!excludeCutDone||!((l.processes||[]).includes("切断")&&(l.processStatus?.["切断"]||"pending")==="done"));
- const groups={};materialLists.forEach(l=>(l.rows||[]).forEach(r=>{const material=String(r.material||"材質未設定").trim()||"材質未設定",thickness=String(r.thickness||"板厚未設定").trim()||"板厚未設定",key=material+"||"+thickness;if(!groups[key])groups[key]={material,thickness,weight:0,qty:0,rows:0};groups[key].weight+=(r.angleWeight!=null?num(r.qty)*num(r.angleWeight):num(r.weight));groups[key].qty+=num(r.qty);groups[key].rows++}));
+ const materialLists=inRange.filter(l=>{
+  if(excludeCutDone&&(l.processes||[]).includes("切断")&&(l.processStatus?.["切断"]||"pending")==="done")return false;
+  if(excludeOutsourced&&(l.fullyOutsourced||!(l.processes||[]).length||String(cutMethodOf(l)||"").trim()==="外注"))return false;
+  return true;
+ });
+ const groups={};materialLists.forEach(l=>(l.rows||[]).forEach(r=>{if(excludeOutsourced&&String(r.processType||"").trim()==="外注")return;const material=String(r.material||"材質未設定").trim()||"材質未設定",thickness=String(r.thickness||"板厚未設定").trim()||"板厚未設定",key=material+"||"+thickness;if(!groups[key])groups[key]={material,thickness,weight:0,qty:0,rows:0};groups[key].weight+=(r.angleWeight!=null?num(r.qty)*num(r.angleWeight):num(r.weight));groups[key].qty+=num(r.qty);groups[key].rows++}));
  const grouped=Object.values(groups).sort((a,b)=>a.material.localeCompare(b.material,"ja")||String(a.thickness).localeCompare(String(b.thickness),"ja",{numeric:true}));
  $("planMaterialSummary").innerHTML=grouped.length?table(["材質","板厚","角重量合計","個数合計","部品種類数"],grouped.map(g=>`<tr><td>${esc(g.material)}</td><td>${esc(g.thickness)}</td><td><b>${fmt(g.weight)} kg</b></td><td>${fmt(g.qty)}枚</td><td>${g.rows}</td></tr>`)):'<div class="empty">指定期間内に対象部材がありません</div>';paginateTable("planMaterialSummary","planMaterial");
  paginateTable("planResults","planResults");
