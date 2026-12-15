@@ -1755,7 +1755,7 @@ function buildStageExcelSheet(process,sheetName,title,ents){
     const hCnt=num(l.holeCount||0),hDia=(l.holeDiameters||[]).join(", ")||"－";
     sumHoles+=hCnt;
     vals.push(fmt(hCnt)+"穴",hDia);
-    cells.push({c:ci++,t:"n",v:hCnt,st:5},{c:ci++,t:"s",v:hDia,st:19});
+    cells.push({c:ci++,t:"n",v:hCnt,st:39},{c:ci++,t:"s",v:hDia,st:19});
    }
    vals.push(procTxt,noteTxt,stTxt);
    cells.push({c:ci++,t:"s",v:procTxt,st:18},{c:ci++,t:"s",v:noteTxt,st:18},{c:ci++,t:"s",v:stTxt,st:19});
@@ -1778,7 +1778,7 @@ function buildStageExcelSheet(process,sheetName,title,ents){
     if(i===0)return{c:1,t:"s",v:"合計",st:23};
     if(c===8)return{c:8,t:"f",f:`SUM(${xlsxRefsExpr("H",dataRows)})`,v:sumQty,st:24};
     if(c===9)return{c:9,t:"f",f:`SUM(${xlsxRefsExpr("I",dataRows)})`,v:sumW,st:25};
-    if(holeCol&&c===holeCol)return{c:holeCol,t:"f",f:`SUM(${xlsxRefsExpr(xlsxColName(holeCol),dataRows)})`,v:sumHoles,st:8};
+    if(holeCol&&c===holeCol)return{c:holeCol,t:"f",f:`SUM(${xlsxRefsExpr(xlsxColName(holeCol),dataRows)})`,v:sumHoles,st:41};
     return{c,t:"b",st:23};
    })});
    merges.push(`A${curRow}:G${curRow}`);
@@ -1792,7 +1792,7 @@ function buildStageExcelSheet(process,sheetName,title,ents){
   if(isKiri)dayHeaders.push("穴数","穴径(mm)");
   if(isBevel)dayHeaders.push("25mm以下(枚)","28mm以上(枚)");
   const dLastLet=xlsxColName(dayHeaders.length);
-  rows.push({r:curRow,ht:17,cells:dayHeaders.map((_,i)=>i===0?{c:1,t:"s",v:"作業日別 集計",st:11}:{c:i+1,t:"b",st:11})});
+  rows.push({r:curRow,ht:17,cells:dayHeaders.map((_,i)=>i===0?{c:1,t:"s",v:"作業日別 集計",st:40}:{c:i+1,t:"b",st:40})});
   merges.push(`A${curRow}:${dLastLet}${curRow}`);
   curRow++;
   rows.push({r:curRow,ht:16,cells:dayHeaders.map((h,i)=>({c:i+1,t:"s",v:h,st:(i===1||i===2||i===3||(isKiri&&i===4)||(isBevel&&(i===4||i===5)))?17:16}))});
@@ -1801,11 +1801,11 @@ function buildStageExcelSheet(process,sheetName,title,ents){
    colWidths[0]=Math.max(colWidths[0],Math.min(10,Math.ceil(xlsxTextWidth(dr.label)*0.9+1.2)));
    const dCells=[
     {c:1,t:"s",v:dr.label,st:19},
-    {c:2,t:"n",v:dr.count,st:5},
+    {c:2,t:"n",v:dr.count,st:39},
     {c:3,t:"n",v:dr.qty,st:20},
     {c:4,t:"n",v:Math.round(dr.weight),st:21}
    ];
-   if(isKiri)dCells.push({c:5,t:"n",v:dr.holes,st:5},{c:6,t:"s",v:dr.dias||"－",st:19});
+   if(isKiri)dCells.push({c:5,t:"n",v:dr.holes,st:39},{c:6,t:"s",v:dr.dias||"－",st:19});
    if(isBevel)dCells.push({c:5,t:"n",v:dr.low,st:20},{c:6,t:"n",v:dr.high,st:20});
    rows.push({r:curRow,ht:15,cells:dCells});
    curRow++;
@@ -3499,7 +3499,7 @@ function xlsxStylesXml(){
 <border><left style="thin"><color rgb="FF64748B"/></left><right style="medium"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF64748B"/></top><bottom style="medium"><color rgb="FF000000"/></bottom><diagonal/></border>
 </borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="39">
+<cellXfs count="42">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
@@ -3539,6 +3539,9 @@ function xlsxStylesXml(){
 <xf numFmtId="166" fontId="9" fillId="3" borderId="9" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
 <xf numFmtId="166" fontId="9" fillId="3" borderId="10" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
 <xf numFmtId="0" fontId="8" fillId="9" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>
+<xf numFmtId="3" fontId="8" fillId="0" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="top"/></xf>
+<xf numFmtId="0" fontId="9" fillId="5" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+<xf numFmtId="3" fontId="9" fillId="3" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 <dxfs count="0"/>
