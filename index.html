@@ -532,7 +532,7 @@ body.on-stage .arch-toggle span{display:none}
 <div class="field"><label>必要工程（共通、該当する工程にチェック）</label><div id="metaProcessChoices" class="processes"></div><p class="help">チェックした工程だけが工程表に登録されます。チェックが1つもない場合は全工程外注として扱い、工程表には表示せず配達表で管理します。</p></div>
 <div class="field"><label>CSVファイル（複数選択可）</label><input id="csvFile" type="file" accept=".csv,text/csv" multiple></div>
 <div class="panel" id="holeEntryPanel" style="display:none;margin-top:12px"><h3>穴径・合計穴数（リストごと）</h3><p class="help">各リストに対応する「穴情報CSV」を選ぶと、部材番号（リストCSVのB列と穴情報CSVのA列）を照合し、L列の穴データから穴径と合計穴数を自動計算します。手入力や修正も可能です。</p><div id="holeEntryArea"></div></div>
-<p class="help">対応列（ヘッダーなし）：A 番号、B 部品名、C 個数、D 残数（無視）、E 板厚、F 材質、G 横寸法、H 縦寸法、I 切断長、J マーク長、K 角重量（1枚あたり）、L 実重量（総重量計算には不使用）。ファイル名はリストの識別名として使います。上の共通情報は次回も入力しやすいよう保存します。</p>
+<p class="help">対応列（ヘッダーなし／あり両対応）：A 番号、B 部品名、C 個数、D 残数（無視）、E 板厚、F 材質、G 横寸法、H 縦寸法、I 切断長、J マーク長、K 角重量（1枚あたり）、L 実重量（総重量計算には不使用）。先頭の「フォルダ […]」行・見出し行・「合計」行が含まれる形式でも自動で読み飛ばして取り込めます。ファイル名はリストの識別名として使います。</p>
 <div class="row"><button class="btn" id="importCsvBtn">CSVを読み込んで反映</button><button class="btn secondary" type="button" id="clearCsvMetaBtn">入力をクリア</button></div>
 <div id="registerMsg" class="help" style="margin-top:10px"></div>
 </div>
@@ -1904,12 +1904,53 @@ window.moveStageEntry=moveStageEntry;window.resetStageOrder=resetStageOrder;wind
 function showDetails(s){let l=lists.find(x=>x.serial===s);if(!l)return;const procDetails=(l.processes||[]).map(p=>{const st=l.processStatus?.[p];const lb=st==="done"?"完了":st==="started"?"作業中":"未開始";const by=st==="done"&&l.processCompletedBy?.[p]?` / 担当:${l.processCompletedBy[p]}`:"";const dt=st==="done"&&l.processDoneDates?.[p]?` (${l.processDoneDates[p]})`:"";return `${p==="キリ"?"キリ穴":p}:${lb}${by}${dt}`;}).join("、");alert(`工程番号：${l.serial}\n納期：${dueLabel(l)}\n工事名：${l.job}\n納入先：${l.destination}\n必要工程：${procDetails||"なし（全外注）"}\n角重量合計：${fmt(total(l,"weight"))}kg\n枚数：${fmt(total(l,"qty"))}枚\n穴数：${fmt(l.holeCount)}\n穴径：${(l.holeDiameters||[]).join(", ")}\nCSV行数：${l.rows.length}\n備考：${l.deliveryNote!==undefined?l.deliveryNote:longSizeNote(l)}`)}
 function deleteList(s){if(window.Sync&&window.Sync.on&&window.Sync.canDeleteList&&!window.Sync.canDeleteList()){alert("リストの削除権限がありません。\n（社員管理で「リストの削除を許可」がオンになっている担当者または管理者のみ削除できます）");return}const target=lists.find(x=>String(x.serial)===String(s));const label=target?`${s}（${target.job||target.customer||""}）`:s;const isAdm=!!(window.Sync&&window.Sync.isAdmin&&window.Sync.isAdmin());const delNote=isAdm?"削除すると完全に消去され元に戻せず、日報の集計からも除外されます（削除履歴はログに残ります）。":"削除すると一覧と日報の集計から除外されます（削除履歴はログに残ります）。";if(confirm(`${label} を削除しますか？\n\n※ 誤登録・キャンセル等の削除用です。${delNote}\n※ 完了した注文を日報に残したまま通常画面から隠したい場合は、削除せずに各工程・積み込みを完了にしてください。`)){if(target){const fmtProc=a=>(a&&a.length)?a.map(p=>p==="キリ"?"キリ穴":p).join("、"):"なし（全外注）";const sumQ=fmt(total(target,"qty"));const sumW=fmt(Math.round(total(target,"weight")*10)/10);const detailText=`納期:${dueLabel(target)} / 切断:${cutLabel(target)} / 配送:${target.deliveryMethod||"未指定"} / 工程:${fmtProc(target.processes)} / ${(target.rows||[]).length}部品(${sumQ}枚・${sumW}kg)`;recordListEditLog(target,[{field:"deleted",label:"リスト削除",before:detailText,after:"削除済み"}]);}retireSerial(s);lists=lists.filter(x=>String(x.serial)!==String(s));save()}}
 function processUI(){ if($("bulkProcess"))$("bulkProcess").innerHTML=PROCESSES.map(p=>`<option value="${p}">${p}</option>`).join(""); const choices=$("processChoices"); if(choices)choices.innerHTML=PROCESSES.map(p=>`<label><input type="checkbox" value="${p}" ${["切断","キリ"].includes(p)?"checked":""}>${p}</label>`).join("")}
-function parseCSVRaw(text){let first=text.split(/\r?\n/)[0]||"",delimiter=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?";":",",rows=[],row=[],cell="",quoted=false;for(let i=0;i<text.length;i++){let c=text[i];if(c==='"'&&quoted&&text[i+1]==='"'){cell+='"';i++}else if(c==='"')quoted=!quoted;else if(c===delimiter&&!quoted){row.push(cell.trim());cell=""}else if((c==="\n"||c==="\r")&&!quoted){if(c==="\r"&&text[i+1]==="\n")i++;row.push(cell.trim());if(row.some(x=>x!==""))rows.push(row);row=[];cell=""}else cell+=c}row.push(cell.trim());if(row.some(x=>x!==""))rows.push(row);return rows}
+function parseCSVRaw(text){let sample=text.split(/\r?\n/).slice(0,5).join("\n"),delimiter=(sample.match(/;/g)||[]).length>(sample.match(/,/g)||[]).length?";":",",rows=[],row=[],cell="",quoted=false;for(let i=0;i<text.length;i++){let c=text[i];if(c==='"'&&quoted&&text[i+1]==='"'){cell+='"';i++}else if(c==='"')quoted=!quoted;else if(c===delimiter&&!quoted){row.push(cell.trim());cell=""}else if((c==="\n"||c==="\r")&&!quoted){if(c==="\r"&&text[i+1]==="\n")i++;row.push(cell.trim());if(row.some(x=>x!==""))rows.push(row);row=[];cell=""}else cell+=c}row.push(cell.trim());if(row.some(x=>x!==""))rows.push(row);return rows}
 function csvNorm(s){return String(s||"").toLowerCase().replace(/[\s＿_()（）]/g,"")}
+function detectCsvHeaderMap(r){
+ if(!Array.isArray(r)||r.length<4)return null;
+ const norms=r.map(csvNorm);
+ const hasPart=norms.some(c=>/^(部品名|部材名|name|partname)$/.test(c));
+ const hasAttr=norms.some(c=>/^(個数|数量|枚数|qty|板厚|材質|角重量)$/.test(c));
+ if(!(hasPart&&hasAttr)&&!(norms[0]==="番号"&&norms[1]==="部品名"))return null;
+ const findIdx=(re,def)=>{const i=norms.findIndex(c=>re.test(c));return i>=0?i:def};
+ return {
+  partNo:findIdx(/^(番号|no|partno|部材番号)$/,0),
+  name:findIdx(/^(部品名|部材名|name|partname)$/,1),
+  qty:findIdx(/^(個数|数量|枚数|qty)$/,2),
+  thickness:findIdx(/^(板厚|t|thickness)$/,4),
+  material:findIdx(/^(材質|material)$/,5),
+  width:findIdx(/^(横寸法|幅|width)$/,6),
+  height:findIdx(/^(縦寸法|長さ|height)$/,7),
+  cutLength:findIdx(/^(切断長|切断長さ|cutlength)$/,8),
+  markLength:findIdx(/^(マーク長|罫書き長|罫書き長さ|marklength)$/,9),
+  angleWeight:findIdx(/^(角重量|単位角重量|angleweight)$/,10),
+  actualWeight:findIdx(/^(実重量|actualweight)$/,11),
+  processType:findIdx(/^(加工種別|切断方法|種別|加工区分|processtype)$/,12)
+ };
+}
+function parseListCsvData(text){
+ const raw=parseCSVRaw(text);if(!raw.length)return {rows:[],cleanRawRows:[]};
+ let idx={partNo:0,name:1,qty:2,thickness:4,material:5,width:6,height:7,cutLength:8,markLength:9,angleWeight:10,actualWeight:11,processType:12};
+ const rows=[],cleanRawRows=[];
+ for(const r of raw){
+  if(!Array.isArray(r)||!r.length)continue;
+  const c0=String(r[0]||"").trim();
+  if(r.length===1||/^フォルダ(?:\s|\[|$)/i.test(c0))continue;
+  const hdr=detectCsvHeaderMap(r);
+  if(hdr){idx=hdr;continue;}
+  const pNo=csvNorm(r[idx.partNo]),nm=csvNorm(r[idx.name]);
+  if((/^(合計|小計|総合計|総計|計|total|subtotal)$/.test(pNo)&&!nm)||(/^(合計|小計|総合計|総計|計|total|subtotal)$/.test(nm)&&!pNo))continue;
+  const val=i=>(i>=0&&i<r.length)?String(r[i]??"").trim():"";
+  const numVal=i=>num(val(i).replace(/,/g,""));
+  const rowObj={partNo:val(idx.partNo),name:val(idx.name),qty:numVal(idx.qty),remaining:"",thickness:val(idx.thickness),material:val(idx.material),width:val(idx.width),height:val(idx.height),cutLength:val(idx.cutLength),markLength:val(idx.markLength),angleWeight:numVal(idx.angleWeight),actualWeight:numVal(idx.actualWeight),processType:val(idx.processType)};
+  if(!(rowObj.name||rowObj.partNo||rowObj.qty||rowObj.material))continue;
+  rows.push({row:rowObj});
+  cleanRawRows.push([rowObj.partNo,rowObj.name,String(rowObj.qty),"",rowObj.thickness,rowObj.material,rowObj.width,rowObj.height,rowObj.cutLength,rowObj.markLength,String(rowObj.angleWeight),String(rowObj.actualWeight),rowObj.processType]);
+ }
+ return {rows,cleanRawRows};
+}
 function parseCsvObjects(text){
-  const raw=parseCSVRaw(text); if(!raw.length)return [];
-  // This production CSV has no header; each row is one part type and columns A-L are fixed.
-  return raw.map(r=>({row:{partNo:r[0]||"",name:r[1]||"",qty:num(r[2]),remaining:"",thickness:r[4]||"",material:r[5]||"",width:r[6]||"",height:r[7]||"",cutLength:r[8]||"",markLength:r[9]||"",angleWeight:num(String(r[10]||"").replace(/,/g,"")),actualWeight:num(String(r[11]||"").replace(/,/g,"")),processType:r[12]||""}})).filter(e=>e.row.name||e.row.partNo||e.row.qty||e.row.material);
+ return parseListCsvData(text).rows;
 }
 function normalizeDate(v){if(!v)return "";let s=String(v).trim();if(/^\d{4}[\/-]\d{1,2}[\/-]\d{1,2}$/.test(s)){let a=s.split(/[\/-]/);return `${a[0]}-${a[1].padStart(2,"0")}-${a[2].padStart(2,"0")}`}return s}
 function dueStart(l){return l.dueStart||l.due||""}
@@ -2085,7 +2126,7 @@ window.clearHoleCsvForList=i=>{
 };
 window.setHoleMeta=(i,key,input)=>{const item=pendingCsvFiles[i];if(!item)return;let value=input&&typeof input==='object'?input.value:String(input??'');if(key==='holeDiameters'){value=value.normalize('NFKC').replace(/[、]/g,',');if(input&&typeof input==='object')input.value=value;}item[key]=value;item.holeManuallyEdited=true;item.holeFromCsv=false;item.holeRowMap=null;item.holeCleared=false;};
 function normalizedHoleData(item){const normalized=String(item.holeDiameters||"").normalize('NFKC').replace(/[、]/g,',');const holeDiameters=[...new Set(normalized.split(/[,\s]+/).map(x=>x.trim()).filter(Boolean))];const raw=Number(item.holeCount);const holeCount=Number.isFinite(raw)&&raw>0?Math.floor(raw):0;return {holeCount,holeDiameters}};
-$("csvFile").addEventListener("change",async e=>{pendingCsvFiles=[];for(const f of [...e.target.files]){try{const text=await decodeCsvFile(f);const rawRows=parseCSVRaw(text);const rows=parseCsvObjects(text);pendingCsvFiles.push({file:f,text,rawRows,rows,holeDiameters:"",holeCount:"",holeCsvName:"",holeRowMap:null,holeFromCsv:false,holeCleared:false,holeManuallyEdited:false,holeStatusOk:false,holeStatusMsg:""});}catch(err){}}const count=pendingCsvFiles.reduce((a,x)=>a+x.rows.length,0);renderHoleEntryForms();$("registerMsg").textContent=`選択：${pendingCsvFiles.length}ファイル、部材 ${count}行。各リストの穴情報CSVを選ぶか穴径・合計穴数を入力してから反映してください。`;});
+$("csvFile").addEventListener("change",async e=>{pendingCsvFiles=[];for(const f of [...e.target.files]){try{const text=await decodeCsvFile(f);const parsed=parseListCsvData(text);pendingCsvFiles.push({file:f,text,rawRows:parsed.cleanRawRows,rows:parsed.rows,holeDiameters:"",holeCount:"",holeCsvName:"",holeRowMap:null,holeFromCsv:false,holeCleared:false,holeManuallyEdited:false,holeStatusOk:false,holeStatusMsg:""});}catch(err){}}const count=pendingCsvFiles.reduce((a,x)=>a+x.rows.length,0);renderHoleEntryForms();$("registerMsg").textContent=`選択：${pendingCsvFiles.length}ファイル、部材 ${count}行。各リストの穴情報CSVを選ぶか穴径・合計穴数を入力してから反映してください。`;});
 function confirmCsvOverwrite(duplicates,newCount){
  return new Promise(resolve=>{
   document.getElementById("csvOverwriteModal")?.remove();
