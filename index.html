@@ -493,7 +493,7 @@ body.on-stage .arch-toggle span{display:none}
 .edit-part-card input.ep-editable{border-color:#93c5fd;background:#fff;font-weight:700}
 </style>
   <script src="firebase-config.js?v=20261211a"></script>
-  <script src="sync.js?v=20261211a"></script>
+  <script src="sync.js?v=20261225a"></script>
 </head>
 <body>
 <header><div><h1>生産管理システム</h1></div></header>
@@ -702,7 +702,7 @@ body.on-stage .arch-toggle span{display:none}
 </section>
 <section id="settings" class="page">
 <div class="panel"><h2>データのバックアップ</h2><div class="row"><button class="btn" id="exportBtn">JSONを書き出す</button><div class="field"><label>バックアップJSONを読み込む</label><button class="btn secondary" type="button" id="importPickBtn" style="width:100%">ファイルを選択</button><input id="importFile" type="file" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" tabindex="-1"><div class="help" id="importFileName" style="margin-top:4px"></div></div></div><label class="inline-check" style="display:inline-flex;align-items:center;gap:6px;margin:8px 0 4px;font-size:12.5px"><input type="checkbox" id="exportIncludeEditLogs" style="width:auto"> 修正履歴ログもJSONに含める（読取回数が増えます・通常の復元には不要）</label><div id="backupMsg" class="help"></div></div>
-<div class="panel"><h2>リストのCSV出力</h2><p class="help">登録済みのリストをCSVで書き出します。納期を指定すると、その期間に納期がかかるリストだけを出力します（未入力なら全件）。</p><div class="row"><div class="field"><label>納期（開始日）</label><input id="exportDueStart" type="date"></div><div class="field"><label>納期（終了日）</label><input id="exportDueEnd" type="date"></div></div><div id="exportCsvCount" class="help" style="margin:6px 0"></div><div class="btn-bar"><button class="btn" type="button" id="exportCsvBtn">アプリのリストをCSV出力</button><button class="btn secondary" type="button" id="exportCsvClearBtn">解除</button></div><div id="exportCsvMsg" class="help" style="margin-top:8px"></div></div>
+<div class="panel"><h2>リストのCSV・Excel出力</h2><p class="help">登録済みのリストをCSVまたはExcel（.xlsx）で書き出します。納期を指定すると、その期間に該当するデータだけを出力します（未入力なら読み込み済みの全件）。<b>Excel出力は「リスト一覧」「配送イベント」「ボードメモ」「修正履歴」の4シートにまとめて書き出します。</b></p><div class="row"><div class="field"><label>納期（開始日）</label><input id="exportDueStart" type="date"></div><div class="field"><label>納期（終了日）</label><input id="exportDueEnd" type="date"></div></div><div id="exportCsvCount" class="help" style="margin:6px 0"></div><div class="btn-bar"><button class="btn" type="button" id="exportCsvBtn">リストをCSV出力（全項目）</button><button class="btn green" type="button" id="exportFullExcelBtn">全データExcel出力（4シート）</button><button class="btn secondary" type="button" id="exportCsvClearBtn">解除</button></div><div id="exportCsvMsg" class="help" style="margin-top:8px"></div></div>
 <div class="panel"><h2>完了済みリストの表示</h2><p class="help">積み込みが全部完了したリスト（外注先から直送は納期終了後、配送イベントはイベント日付経過後）は、翌日から全体状況・工程管理・各工程タブ・積み込み・配達表・生産計画に表示されません（データは消えず、配送検索から確認できます）。チェックを入れると、これらの画面にも表示します。</p><label class="inline-check" style="display:inline-flex;align-items:center;gap:8px;margin:6px 0"><input type="checkbox" id="showArchived" style="width:auto"> 完了済みも表示する</label><div id="archCount" class="help" style="margin-top:4px"></div></div>
 <div class="panel admin-only" id="auditPanel">
   <h2>不要データ・履歴の整理（無料枠・読取節約）</h2>
@@ -2254,30 +2254,223 @@ $('saveManualListBtn').addEventListener('click',async()=>{
  }finally{if(btn)btn.disabled=false;}
 });
 
-$("exportCsvBtn").onclick=()=>{
- const head=["工程番号","納期","納期終了日","配送方法","工事名","納入先","必要工程","合計穴数","穴径","部品名","枚数","板厚","材質","角重量合計","工程状態","工程作業日","完成山数","積込済山数",
-  "需要家","備考","切断方法","総枚数","最大サイズ(mm)","山ID","積込履歴","登録番号","伝票番号","部品番号","横寸法","縦寸法","切断長さ","罫書き長さ","角重量(単位)","実重量","残数"];
- const out=[head];
- const exStart=$("exportDueStart").value,exEnd=$("exportDueEnd").value;const exList=exportCsvLists();
- if(!exList.length){$("exportCsvMsg").textContent="指定した納期に該当するリストがありません。";return}
+function exportFormatDateTime(v){
+ if(!v)return"";
+ const s=String(v).trim();
+ if(!s)return"";
+ if(/^\d{4}\/\d{1,2}\/\d{1,2}/.test(s))return s;
+ const d=new Date(s);
+ if(isNaN(d))return s;
+ const p2=n=>String(n).padStart(2,"0");
+ return `${d.getFullYear()}/${p2(d.getMonth()+1)}/${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+}
+function exportFormatRowHoles(r){
+ if(!r||!r.holes||typeof r.holes!=="object")return{count:"",dias:""};
+ const entries=Object.entries(r.holes).filter(([,cnt])=>num(cnt)>0).sort((a,b)=>compareHoleDia(a[0],b[0]));
+ if(!entries.length)return{count:"",dias:""};
+ const totalCnt=entries.reduce((a,[,cnt])=>a+num(cnt),0);
+ const diasText=entries.map(([dia,cnt])=>`${fmtHoleDia(dia)}×${num(cnt)}`).join(", ");
+ return{count:totalCnt,dias:diasText};
+}
+function exportFormatRowNotes(r){
+ if(!r||!r.notes)return"";
+ if(typeof r.notes==="string")return r.notes.trim();
+ if(typeof r.notes==="object"){
+  return Object.entries(r.notes).filter(([,val])=>String(val||"").trim()).map(([k,val])=>`${k==="キリ"?"キリ穴":k}:${String(val).trim()}`).join(" / ");
+ }
+ return"";
+}
+function exportAllCandidateLists(){
+ const m=new Map();
+ (window.Sync&&window.Sync.getClosedLists?window.Sync.getClosedLists():[]).forEach(l=>{if(l&&l.serial!=null)m.set(String(l.serial),l)});
+ lists.forEach(l=>{if(l&&l.serial!=null)m.set(String(l.serial),l)});
+ return [...m.values()].sort((a,b)=>String(dueStart(a)||"").localeCompare(String(dueStart(b)||""))||String(a.serial||"").localeCompare(String(b.serial||"")));
+}
+function exportAllCandidateEvents(){
+ const m=new Map();
+ (window.Sync&&window.Sync.getSearchEvents?window.Sync.getSearchEvents():[]).forEach(e=>{if(e&&e.id!=null)m.set(String(e.id),e)});
+ deliveryEvents.forEach(e=>{if(e&&e.id!=null)m.set(String(e.id),e)});
+ return [...m.values()].sort((a,b)=>String(a.date||"").localeCompare(String(b.date||""))||String(a.id||"").localeCompare(String(b.id||"")));
+}
+function exportCsvLists(){
+ const st=$("exportDueStart").value,en=$("exportDueEnd").value;
+ return exportAllCandidateLists().filter(l=>(!st&&!en)||overlapsDue(l,st,en));
+}
+function exportFilteredEvents(){
+ const st=$("exportDueStart").value,en=$("exportDueEnd").value;
+ return exportAllCandidateEvents().filter(e=>(!st&&!en)||((!st||String(e.date||"")>=st)&&(!en||String(e.date||"")<=en)));
+}
+function exportBoardMemos(){
+ const out=[];
+ (Array.isArray(deliveryBoard)?deliveryBoard:[]).forEach((x,i)=>{
+  if(x&&x.memo!==undefined&&String(x.memo).trim()!=="")out.push({target:"配達表",order:i+1,text:String(x.memo)});
+ });
+ Object.keys(stageBoard||{}).forEach(proc=>{
+  const arr=Array.isArray(stageBoard[proc])?stageBoard[proc]:[];
+  arr.forEach((x,i)=>{
+   if(x&&x.type==="memo"&&String(x.text||"").trim()!=="")out.push({target:`${proc==="キリ"?"キリ穴":proc}工程`,order:i+1,text:String(x.text)});
+  });
+ });
+ return out;
+}
+function exportFilteredEditLogs(){
+ const st=$("exportDueStart").value,en=$("exportDueEnd").value;
+ return allListEditLogs().filter(row=>{
+  const day=editLogDayStr(row.at);
+  if(st&&(!day||day<st))return false;
+  if(en&&(!day||day>en))return false;
+  return true;
+ });
+}
+const EXPORT_LIST_HEADERS=[
+ "工程番号","納期","納期終了日","配送方法","工事名","納入先","必要工程","合計穴数","穴径","部品名","枚数","板厚","材質","角重量合計","工程状態","工程作業日","完成山数","積込済山数",
+ "需要家","備考","切断方法","総枚数","最大サイズ(mm)","山ID","積込履歴","登録番号","伝票番号","部品番号","横寸法","縦寸法","切断長さ","罫書き長さ","角重量(単位)","実重量","残数",
+ "荷下ろし済山数","荷下ろし履歴","各工程完了担当者","各工程開始日時","各工程完了日時","各工程完了日","各工程メモ","部品加工区分","部品穴数","部品穴径","部品備考","全外注","案件状態","完了日","取込元ファイル","登録日時"
+];
+function buildExportListRows(exList){
+ const rows=[];
  exList.forEach(l=>{
-  const stages=(l.processes||[]).map(p=>`${p}:${l.processStatus?.[p]==="done"?"完了":l.processStatus?.[p]==="started"?"作業中":"未開始"}`).join(" / ");
-  const dates=(l.processes||[]).map(p=>`${p}:${l.processDates?.[p]||""}`).join(" / ");
+  const procs=Array.isArray(l.processes)?l.processes:[];
+  const procLbl=p=>p==="キリ"?"キリ穴":p;
+  const stages=procs.map(p=>`${procLbl(p)}:${l.processStatus?.[p]==="done"?"完了":l.processStatus?.[p]==="started"?"作業中":"未開始"}`).join(" / ");
+  const dates=procs.map(p=>`${procLbl(p)}:${l.processDates?.[p]||""}`).join(" / ");
+  const doneBy=procs.filter(p=>l.processCompletedBy?.[p]).map(p=>`${procLbl(p)}:${l.processCompletedBy[p]}`).join(" / ");
+  const startedAt=procs.filter(p=>l.processStarted?.[p]).map(p=>`${procLbl(p)}:${exportFormatDateTime(l.processStarted[p])}`).join(" / ");
+  const completedAt=procs.filter(p=>l.processCompleted?.[p]).map(p=>`${procLbl(p)}:${exportFormatDateTime(l.processCompleted[p])}`).join(" / ");
+  const doneDates=procs.filter(p=>l.processDoneDates?.[p]).map(p=>`${procLbl(p)}:${l.processDoneDates[p]}`).join(" / ");
+  const procNotes=procs.filter(p=>String(l.processNotes?.[p]||"").trim()).map(p=>`${procLbl(p)}:${String(l.processNotes[p]).trim()}`).join(" / ");
   const note=l.deliveryNote!==undefined?l.deliveryNote:longSizeNote(l);
-  const meta=deliveryMeta["L:"+l.serial]||{};
-  const pileIds=(l.pileItems||[]).filter(x=>!x.retired).map(x=>x.id).join("、");
-  const hist=(l.pileItems||[]).flatMap(x=>(x.history||[]).map(h=>`${x.id} ${h.driver||""} ${h.at||""}`.trim())).join(" / ");
+  const meta=deliveryMeta["L:"+l.serial]||(l.deliveryInfo&&typeof l.deliveryInfo==="object"?l.deliveryInfo:{});
+  const activePiles=(l.pileItems||[]).filter(x=>!x.retired);
+  const pileIds=activePiles.map(x=>x.id).join("、");
+  const hist=activePiles.flatMap(x=>(x.history||[]).map(h=>`${x.id} ${h.driver||""} ${h.at||""}`.trim())).join(" / ");
+  const unloadedCount=activePiles.filter(x=>x.loaded&&x.unloaded).length;
+  const unloadHist=activePiles.filter(x=>x.loaded||x.unloaded).map(x=>`${x.id} ${x.unloaded?"済":"未"}${x.unloadedBy?` ${x.unloadedBy}`:""}${x.unloadedAt?` ${exportFormatDateTime(x.unloadedAt)}`:""}`).join(" / ");
   const cutMethod=l.cutMethod||(l.rows||[]).map(r=>r.processType).find(v=>v&&v!=="外注")||"";
   const maxSize=maxSizeOf(l);
-  (l.rows?.length?l.rows:[{}]).forEach(r=>out.push([
-   l.serial,dueStart(l),dueEnd(l),l.deliveryMethod||"",l.job,l.destination,(l.processes||[]).join(","),l.holeCount,(l.holeDiameters||[]).join(","),r.name,r.qty,r.thickness,r.material,(r.angleWeight!=null?num(r.qty)*num(r.angleWeight):r.weight),stages,dates,l.piles??"",loaded(l),
-   l.customer||"",note,cutMethod,total(l,"qty"),maxSize??"",pileIds,hist,meta.slip||"",meta.sales||"",r.partNo,r.width,r.height,r.cutLength,r.markLength,r.angleWeight,r.actualWeight,r.remaining]));
+  const isOut=(l.fullyOutsourced||!procs.length)?"はい":"";
+  const stateTxt=l.isOpen===false?"完了":"進行中";
+  const closedTxt=l.closedDay||"";
+  const srcFile=l.sourceFile||"";
+  const createdTxt=exportFormatDateTime(l.createdAt||"");
+  (l.rows?.length?l.rows:[{}]).forEach(r=>{
+   const rh=exportFormatRowHoles(r);
+   rows.push([
+    l.serial,dueStart(l),dueEnd(l),l.deliveryMethod||"",l.job,l.destination,procs.join(","),l.holeCount,(l.holeDiameters||[]).join(","),r.name,r.qty,r.thickness,r.material,(r.angleWeight!=null?num(r.qty)*num(r.angleWeight):r.weight),stages,dates,l.piles??"",loaded(l),
+    l.customer||"",note,cutMethod,total(l,"qty"),maxSize??"",pileIds,hist,meta.slip||"",meta.sales||"",r.partNo,r.width,r.height,r.cutLength,r.markLength,r.angleWeight,r.actualWeight,r.remaining,
+    unloadedCount,unloadHist,doneBy,startedAt,completedAt,doneDates,procNotes,r.processType||"",rh.count,rh.dias,exportFormatRowNotes(r),isOut,stateTxt,closedTxt,srcFile,createdTxt
+   ]);
+  });
  });
- let csv="\uFEFF"+out.map(r=>r.map(csvEscape).join(",")).join("\r\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="factory-link-lists.csv";document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},1500);
- $("exportCsvMsg").textContent=`${exList.length}リストをCSV出力しました。Excelで開いて確認できます。`+(exStart||exEnd?`（納期：${exStart||"指定なし"} ～ ${exEnd||"指定なし"}）`:"");
+ return rows;
+}
+async function ensureExportDataLoaded(exStart,exEnd,includeExtras){
+ if(!(window.Sync&&window.Sync.on))return;
+ if(window.Sync.ensureExportData){
+  await window.Sync.ensureExportData(exStart,exEnd,!!includeExtras).catch(()=>{});
+  return;
+ }
+ const tasks=[];
+ if(window.Sync.ensureSearchRange)tasks.push(window.Sync.ensureSearchRange(exStart,exEnd).catch(()=>{}));
+ if(includeExtras&&exStart&&window.Sync.ensureListEditLogsRange)tasks.push(window.Sync.ensureListEditLogsRange(exStart).catch(()=>{}));
+ if(tasks.length)await Promise.all(tasks);
+}
+function makeGenericExcelSheet(sheetName,title,subtitle,headers,dataRows,numericCols,colMinWidths){
+ const colCount=Math.max(headers.length,1);
+ const endLet=xlsxColName(colCount);
+ const widths=headers.map((h,i)=>Math.max(colMinWidths?.[i]||10,Math.min(48,Math.ceil(xlsxTextWidth(h)+3))));
+ dataRows.forEach(r=>{
+  r.forEach((v,i)=>{
+   if(v===null||v===undefined||v==="")return;
+   const w=Math.ceil(xlsxTextWidth(String(v).split("\n")[0])*0.95+2);
+   widths[i]=Math.max(widths[i],Math.min(48,w));
+  });
+ });
+ const rows=[
+  {r:1,ht:22,cells:[{c:1,t:"s",v:title,st:1}]},
+  {r:2,ht:16,cells:[{c:1,t:"s",v:subtitle,st:2}]},
+  {r:3,ht:24,cells:headers.map((h,i)=>({c:i+1,t:"s",v:h,st:3}))}
+ ];
+ const merges=[`A1:${endLet}1`,`A2:${endLet}2`];
+ if(!dataRows.length){
+  rows.push({r:4,ht:20,cells:headers.map((_,i)=>i===0?{c:1,t:"s",v:"対象データはありません",st:4}:{c:i+1,t:"b",st:4})});
+  merges.push(`A4:${endLet}4`);
+ }else{
+  dataRows.forEach((arr,idx)=>{
+   const rNum=4+idx;
+   let maxLines=1;
+   const cells=headers.map((_,i)=>{
+    const raw=arr[i];
+    const numStyle=numericCols&&numericCols[i];
+    if(numStyle&&raw!==""&&raw!==null&&raw!==undefined&&Number.isFinite(Number(raw))){
+     return{c:i+1,t:"n",v:Number(raw),st:numStyle};
+    }
+    const txt=raw===null||raw===undefined?"":String(raw);
+    if(txt){
+     const estLines=Math.ceil(xlsxTextWidth(txt)/Math.max(widths[i]*1.15,8));
+     if(estLines>maxLines)maxLines=Math.min(estLines,6);
+    }
+    return{c:i+1,t:"s",v:txt,st:10};
+   });
+   rows.push({r:rNum,ht:Math.max(18,Math.round(maxLines*12.5+4)),cells});
+  });
+ }
+ return{sheetName,colWidths:widths,rows,merges,landscape:true,compactMargins:true};
+}
+$("exportCsvBtn").onclick=async()=>{
+ const exStart=$("exportDueStart").value,exEnd=$("exportDueEnd").value;
+ const msg=$("exportCsvMsg");
+ if(window.Sync&&window.Sync.on){
+  msg.textContent="データを読み込み中...";
+  await ensureExportDataLoaded(exStart,exEnd,false);
+  updateExportCsvCount();
+ }
+ const exList=exportCsvLists();
+ if(!exList.length){msg.textContent="指定した納期に該当するリストがありません。";return}
+ const out=[EXPORT_LIST_HEADERS,...buildExportListRows(exList)];
+ let csv="\uFEFF"+out.map(r=>r.map(csvEscape).join(",")).join("\r\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`factory-link-lists-${todayStr()}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},1500);
+ msg.textContent=`${exList.length}リスト（全${EXPORT_LIST_HEADERS.length}項目）をCSV出力しました。Excelで開いて確認できます。`+(exStart||exEnd?`（納期：${exStart||"指定なし"} ～ ${exEnd||"指定なし"}）`:"");
 };
-function exportCsvLists(){const st=$("exportDueStart").value,en=$("exportDueEnd").value;return lists.filter(l=>(!st&&!en)||overlapsDue(l,st,en))}
-function updateExportCsvCount(){const n=exportCsvLists().length;$("exportCsvCount").textContent=`出力対象：${n}リスト / 全${lists.length}リスト`}
+$("exportFullExcelBtn").onclick=async()=>{
+ const exStart=$("exportDueStart").value,exEnd=$("exportDueEnd").value;
+ const msg=$("exportCsvMsg");
+ if(window.Sync&&window.Sync.on){
+  msg.textContent="全シート分のデータを読み込み中...";
+  await ensureExportDataLoaded(exStart,exEnd,true);
+  updateExportCsvCount();
+ }
+ const periodTxt=(exStart||exEnd)?`期間：${exStart||"指定なし"} ～ ${exEnd||"指定なし"}`:"期間：指定なし（読み込み済み全件）";
+ const subBase=`出力日：${todayStr().replace(/-/g,"/")}　／　${periodTxt}`;
+ const exList=exportCsvLists();
+ const listRows=buildExportListRows(exList);
+ const listNumCols={7:5,10:5,13:6,16:5,17:5,21:5,22:6,28:6,29:6,30:6,31:6,32:6,33:6,34:5,35:5,43:5};
+ const evList=exportFilteredEvents();
+ const evHeaders=["イベントID","日付","配送方法","紐付け工程番号","需要家","工事名","訪問先","登録番号","伝票番号","備考","登録日時"];
+ const evRows=evList.map(e=>{
+  const meta=deliveryMeta["E:"+e.id]||{};
+  return[e.id||"",e.date||"",e.type||"",e.serial||"",e.customer||"",e.job||"",e.destination||"",meta.slip||e.slip||"",meta.sales||e.sales||"",e.note||"",exportFormatDateTime(e.createdAt||"")];
+ });
+ const memoList=exportBoardMemos();
+ const memoHeaders=["対象画面","表示順","メモ内容"];
+ const memoRows=memoList.map(m=>[m.target,m.order,m.text]);
+ const logList=exportFilteredEditLogs();
+ const logHeaders=["日時","担当者","担当者ID","工程番号","需要家","工事名","納入先","修正・削除内容（変更前 → 変更後）"];
+ const logRows=logList.map(row=>{
+  const chText=(row.changes||[]).map(c=>`${c.label||c.field||""}: ${c.before??""} → ${c.after??""}`).join("\n");
+  return[formatEditLogDateTime(row.at),row.byName||row.byId||"",row.byId||"",row.serial||"",row.customer||"",row.job||"",row.destination||"",chText];
+ });
+ const sheets=[
+  makeGenericExcelSheet("リスト一覧","生産管理システム 全リスト一覧（全項目）",`${subBase}　／　${exList.length}リスト（${listRows.length}明細行）`,EXPORT_LIST_HEADERS,listRows,listNumCols),
+  makeGenericExcelSheet("配送イベント","単発の配送イベント一覧",`${subBase}　／　${evRows.length}件`,evHeaders,evRows,null,[12,12,12,14,16,18,18,12,12,24,18]),
+  makeGenericExcelSheet("ボードメモ","配達表・各工程タブのメモ行一覧",`出力日：${todayStr().replace(/-/g,"/")}　／　${memoRows.length}件（現在のメモ行すべて）`,memoHeaders,memoRows,{1:5},[16,8,50]),
+  makeGenericExcelSheet("修正履歴","リストの修正・削除履歴ログ",`${subBase}　／　${logRows.length}件`,logHeaders,logRows,null,[18,12,12,12,16,18,18,46])
+ ];
+ const bytes=xlsxBuildTableWorkbook(sheets);
+ const fname=`factory-link-full-export-${todayStr()}.xlsx`;
+ xlsxDownloadBytes(bytes,fname);
+ msg.textContent=`Excelファイル「${fname}」を書き出しました（リスト ${exList.length}件 / 配送イベント ${evRows.length}件 / メモ ${memoRows.length}件 / 修正履歴 ${logRows.length}件）。`;
+};
+function updateExportCsvCount(){const n=exportCsvLists().length,allN=exportAllCandidateLists().length;$("exportCsvCount").textContent=`出力対象：${n}リスト / 読込済${allN}リスト（配送イベント ${exportFilteredEvents().length}件・ボードメモ ${exportBoardMemos().length}件・修正履歴 ${exportFilteredEditLogs().length}件）`}
 ["exportDueStart","exportDueEnd"].forEach(id=>$(id).addEventListener("input",updateExportCsvCount));
 $("exportCsvClearBtn").addEventListener("click",()=>{$("exportDueStart").value="";$("exportDueEnd").value="";$("exportCsvMsg").textContent="";updateExportCsvCount()});
 updateExportCsvCount();

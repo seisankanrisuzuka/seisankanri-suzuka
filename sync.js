@@ -2380,7 +2380,6 @@ async function ensureDeliverySearchRange(start, end, forceRefresh = false){
       docs.forEach(({ id, data }) => {
         if(!data || data.deleted){ S.searchEvents.delete(id); return; }
         const ev = stripEv(data);
-        delete ev.slip; delete ev.sales;
         S.searchEvents.set(id, ev);
       });
       S.searchEventsSince = evStart;
@@ -2388,6 +2387,38 @@ async function ensureDeliverySearchRange(start, end, forceRefresh = false){
       console.warn('ensureDeliverySearchRange events failed:', err);
     }
   }
+}
+
+async function ensureExportData(start, end, includeExtras = false){
+  if(!S.store || !S.staff) return;
+  const tasks = [ensureDeliverySearchRange(start, end).catch(() => {})];
+  if(includeExtras){
+    tasks.push((async () => {
+      try {
+        const boardDocs = await S.store.colGet('boards', null);
+        if(boardDocs && boardDocs.length) ingestBoards(boardDocs);
+      } catch(err) {
+        console.warn('ensureExportData boards failed:', err);
+      }
+    })());
+    if(Policy.admin(S.staff) || Policy.hasTab(S.staff, 'register')){
+      if(start){
+        tasks.push(ensureListEditLogsRange(start).catch(() => {}));
+      } else if(!S.listEditLogsSince){
+        tasks.push((async () => {
+          try {
+            const docs = await S.store.colGet('listEditLogs', null, { orderBy: { field: 'at', dir: 'desc' }, limit: 500 });
+            S.listEditLogsRulesWarn = false;
+            ingestListEditLogs(docs);
+          } catch(err) {
+            const m = String((err && err.message) || err);
+            if(/permission/i.test(m)) S.listEditLogsRulesWarn = true;
+          }
+        })());
+      }
+    }
+  }
+  await Promise.all(tasks);
 }
 
 /* ====================================================================
@@ -2960,6 +2991,7 @@ const Sync = {
   ensureReportRange,
   ensureUnloadPage,
   ensureSearchRange: ensureDeliverySearchRange,
+  ensureExportData,
   getClosedLists: () => [...S.reportClosedLists.values()],
   getUnloadClosedLists: () => [...S.unloadClosedLists.values()],
   hasUnloadMore: () => S.unloadHasMore,
