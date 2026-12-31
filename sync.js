@@ -94,7 +94,7 @@ const PROC_TAB = { '切断': 'stage-cut', 'バンドソー': 'stage-bandsaw', '�
 const TAB_IDS = ALL_BUSINESS_TABS.map(t => t.id);
 
 const FIELD_GROUP = {};
-['serial','sourceFile','due','dueStart','dueEnd','deliveryMethod','cutMethod','fullyOutsourced','job','customer','destination','processes','rows','processOrder','holeCount','holeDiameters','createdAt','delivered'].forEach(k => FIELD_GROUP[k] = 'info');
+['serial','site','loadSite','processSites','sourceFile','due','dueStart','dueEnd','deliveryMethod','cutMethod','fullyOutsourced','job','customer','destination','processes','rows','processOrder','holeCount','holeDiameters','createdAt','createdByName','delivered'].forEach(k => FIELD_GROUP[k] = 'info');
 FIELD_GROUP.deliveryNote = 'note';
 ['processStatus','processDates','processDoneDates','processCompleted','processCompletedBy','processStarted','processNotes'].forEach(k => FIELD_GROUP[k] = 'progress');
 ['piles','pileItems','loads','pileCount','pileMap'].forEach(k => FIELD_GROUP[k] = 'piles');
@@ -884,32 +884,34 @@ function pushSettings(){ return chain(S.q, 'settings', async () => {
   }
 });}
 
-/* ---------- 工程番号採番（重複完全防止・S99999到達後はS00001〜の空き番号へ安全周回） ---------- */
-async function nextSerial(){
+/* ---------- 工程番号採番（重複完全防止・鈴鹿=S / 亀山=K・99999到達後は00001〜の空き番号へ安全周回） ---------- */
+async function nextSerial(prefix = 'S'){
   if(!Policy.hasTab(S.staff, 'register')) throw new Error('リスト登録の権限がありません（「リスト登録」タブの許可が必要です）');
+  const p = (prefix === 'K' || prefix === '亀山') ? 'K' : 'S';
+  const counterId = p === 'K' ? 'serialK' : 'serial';
   const MAX_NUM = 99999;
   const MAX_SCAN = 500;
   let n = 0;
   await S.store.runTx(async tx => {
-    const c = await tx.get('counters', 'serial');
+    const c = await tx.get('counters', counterId);
     let cur = (c && typeof c.last === 'number' && Number.isInteger(c.last)) ? c.last : 0;
     if(cur < 0 || cur > MAX_NUM) cur = 0;
     let found = false;
     for(let t = 0; t < MAX_SCAN; t++){
       cur = (cur >= MAX_NUM) ? 1 : (cur + 1);
-      const id = 'S' + String(cur).padStart(5, '0');
+      const id = p + String(cur).padStart(5, '0');
       if(S.pendingCreate.has(id)) continue;
       const ex = await tx.get('lists', id);
       if(!ex){ found = true; break; }
     }
     if(!found){
-      throw new Error(`工程番号の空きが見つかりませんでした（直近${MAX_SCAN}件が使用中、または未整理の削除済みデータが残っています）。管理者に古い完了リストの整理をご相談ください。`);
+      throw new Error(`工程番号（${p}）の空きが見つかりませんでした（直近${MAX_SCAN}件が使用中、または未整理の削除済みデータが残っています）。管理者に古い完了リストの整理をご相談ください。`);
     }
-    if(c) tx.update('counters', 'serial', [{ p: ['last'], v: cur }]);
-    else tx.set('counters', 'serial', { last: cur });
+    if(c) tx.update('counters', counterId, [{ p: ['last'], v: cur }]);
+    else tx.set('counters', counterId, { last: cur });
     n = cur;
   });
-  const id = 'S' + String(n).padStart(5, '0');
+  const id = p + String(n).padStart(5, '0');
   S.pendingCreate.add(id);
   return id;
 }
@@ -1480,6 +1482,9 @@ function applyPerms(){
       S.changingPw = true;
     };
   }
+  if(S.B && S.B.onStaffChange){
+    try{ S.B.onStaffChange(st); }catch(e){}
+  }
 }
 
 async function enter(){
@@ -1565,6 +1570,12 @@ window.onStaffRoleChange = function(uid, newRole){
     });
   }
   if(notice) notice.style.display = isAdmin ? 'block' : 'none';
+  const row = document.querySelector(`.staff-row[data-uid="${CSS.escape(uid)}"]`);
+  const siteSel = row ? row.querySelector('[data-f=siteScope]') : null;
+  if(siteSel){
+    if(isAdmin){ siteSel.value = 'all'; siteSel.disabled = true; }
+    else { siteSel.disabled = false; }
+  }
 };
 
 function renderStaffAdmin(docs){
@@ -1586,7 +1597,9 @@ function renderStaffAdmin(docs){
    </div>
    <div class="row">
      <div class="field"><label>権限ロール</label><select id="stfRole"><option value="staff" selected>一般社員（許可タブのみ利用）</option><option value="admin">管理者（全機能・全タブ・社員管理）</option></select></div>
+     <div class="field"><label>表示拠点（荷下ろし以外）</label><select id="stfSiteScope"><option value="all" selected>両拠点（切替可）</option><option value="鈴鹿">鈴鹿のみ（S）</option><option value="亀山">亀山のみ（K）</option></select></div>
    </div>
+   <p class="help" style="margin:0 0 8px">※ 「鈴鹿のみ／亀山のみ」に設定すると、切断・バンドソー・キリ穴・ショット・開先・曲げ・積み込み等の各画面でその拠点のみ固定表示されます（「荷下ろし」は両拠点まとめて表示できます）。管理者は常に両拠点切替可です。</p>
    <button class="btn" type="button" id="stfAdd">社員情報を登録</button>
    <div class="help" id="stfMsg" style="margin-top:6px"></div>
   </div>
@@ -1647,7 +1660,13 @@ function staffRow(r, adminsActive){
     </label>`;
   }).join('');
 
-  const searchIndex = `${d.staffId || ''} ${d.name || ''} ${r.id} ${isAdmin ? '管理者 admin' : '一般社員 staff'} ${allowed.join(' ')}`;
+  const siteScope = isAdmin ? 'all' : ((d.siteScope === '鈴鹿' || d.siteScope === '亀山') ? d.siteScope : 'all');
+  const siteBadge = siteScope === '亀山'
+    ? '<span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d">亀山のみ</span>'
+    : siteScope === '鈴鹿'
+      ? '<span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;background:#dbeafe;color:#1e40af;border:1px solid #93c5fd">鈴鹿のみ</span>'
+      : '';
+  const searchIndex = `${d.staffId || ''} ${d.name || ''} ${r.id} ${isAdmin ? '管理者 admin' : '一般社員 staff'} ${siteScope === 'all' ? '両拠点' : siteScope + 'のみ'} ${allowed.join(' ')}`;
 
   return `<div class="staff-row ${d.active ? '' : 'off'}" data-uid="${esc(r.id)}" data-search="${esc(searchIndex)}" style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.04);overflow:hidden">
     <!-- クリックで開閉できるヘッダー行（20人並んでも一覧でスッキリ見渡せる） -->
@@ -1659,6 +1678,7 @@ function staffRow(r, adminsActive){
         <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:${isAdmin ? '#eff6ff' : '#f1f5f9'};color:${isAdmin ? '#1d4ed8' : '#475569'};border:1px solid ${isAdmin ? '#bfdbfe' : '#cbd5e1'}">
           ${isAdmin ? '管理者' : '一般社員'}
         </span>
+        ${siteBadge}
         <span style="font-size:12px;color:${d.active ? '#059669' : '#dc2626'};font-weight:700">
           ${d.active ? '● 有効' : '× 無効'}${self ? '（ログイン中）' : ''}
         </span>
@@ -1686,6 +1706,13 @@ function staffRow(r, adminsActive){
             <select data-f="active">
               <option value="1" ${d.active ? 'selected' : ''}>有効</option>
               <option value="0" ${d.active ? '' : 'selected'}>無効（ログインしてもアクセス遮断）</option>
+            </select>
+          </div>
+          <div class="field" style="flex:1"><label>表示拠点（荷下ろし以外）</label>
+            <select data-f="siteScope" ${isAdmin ? 'disabled' : ''}>
+              <option value="all" ${siteScope === 'all' ? 'selected' : ''}>両拠点（切替可）</option>
+              <option value="鈴鹿" ${siteScope === '鈴鹿' ? 'selected' : ''}>鈴鹿のみ（S）</option>
+              <option value="亀山" ${siteScope === '亀山' ? 'selected' : ''}>亀山のみ（K）</option>
             </select>
           </div>
         </div>
@@ -1721,6 +1748,8 @@ async function addStaffRecord(){
   const id = document.getElementById('stfId').value.trim().toLowerCase();
   const name = document.getElementById('stfName').value.trim();
   const role = document.getElementById('stfRole').value;
+  const siteScopeRaw = document.getElementById('stfSiteScope') ? document.getElementById('stfSiteScope').value : 'all';
+  const siteScope = role === 'admin' ? 'all' : ((siteScopeRaw === '鈴鹿' || siteScopeRaw === '亀山') ? siteScopeRaw : 'all');
   const m = document.getElementById('stfMsg');
 
   if(!uid){ m.textContent = 'Firebase UIDを入力してください'; return; }
@@ -1738,6 +1767,7 @@ async function addStaffRecord(){
         name,
         role,
         active: true,
+        siteScope,
         allowedTabs: initialTabs,
         actions: { deleteList: role === 'admin' },
         mustChangePassword: false,
@@ -1753,6 +1783,7 @@ async function addStaffRecord(){
     });
     m.textContent = `「${name}」(${id}) を登録しました。下の一覧で利用許可タブを設定してください。`;
     ['stfUid', 'stfId', 'stfName'].forEach(i => document.getElementById(i).value = '');
+    if(document.getElementById('stfSiteScope')) document.getElementById('stfSiteScope').value = 'all';
   } catch(e) {
     m.textContent = '登録に失敗しました：' + (e.message || e);
   }
@@ -1766,6 +1797,9 @@ async function saveStaff(uid){
   const role = row.querySelector('[data-f=role]').value;
   const active = row.querySelector('[data-f=active]').value === '1';
   const del = row.querySelector('[data-f=deleteList]').checked;
+  const siteSel = row.querySelector('[data-f=siteScope]');
+  const siteScopeRaw = siteSel ? siteSel.value : 'all';
+  const siteScope = role === 'admin' ? 'all' : ((siteScopeRaw === '鈴鹿' || siteScopeRaw === '亀山') ? siteScopeRaw : 'all');
 
   let allowedTabs = [];
   if(role === 'admin'){
@@ -1783,10 +1817,12 @@ async function saveStaff(uid){
     return;
   }
 
-  const next = { role, active, allowedTabs, actions: { deleteList: del } };
+  const prevSiteScope = (cur.data.siteScope === '鈴鹿' || cur.data.siteScope === '亀山') ? cur.data.siteScope : 'all';
+  const next = { role, active, siteScope, allowedTabs, actions: { deleteList: del } };
   const ops = diff({
     role: cur.data.role,
     active: cur.data.active,
+    siteScope: prevSiteScope,
     allowedTabs: cur.data.allowedTabs || [],
     actions: cur.data.actions || {}
   }, next);
@@ -1998,10 +2034,23 @@ function repAddListToEntries(entries, l, targetMonth){
     }
   });
   const holeUntracked = (!listHasRowHoles && repNum(l.holeCount) > 0) ? repNum(l.holeCount) : 0;
-  const addBucket = (kind, dt, proc, sub) => {
+  const repSiteOfList = list => {
+    if(list && (list.site === '鈴鹿' || list.site === '亀山')) return list.site;
+    return /^K/i.test(String(list && list.serial || '')) ? '亀山' : '鈴鹿';
+  };
+  const repProcessSiteOfList = (list, proc) => {
+    const ps = list && list.processSites;
+    if(ps && typeof ps === 'object'){
+      const v = ps[proc];
+      if(v === '鈴鹿' || v === '亀山') return v;
+    }
+    return repSiteOfList(list);
+  };
+  const addBucket = (kind, dt, proc, sub, siteVal) => {
     if(!dt || !/^\d{4}-\d{2}-\d{2}$/.test(dt) || dt.slice(0, 7) !== targetMonth) return;
-    const ek = `${kind}|${dt}|${proc}|${sub}`;
-    const e = entries[ek] || (entries[ek] = { kind, date: dt, proc, sub, cnt: 0, mats: {} });
+    const site = (siteVal === '鈴鹿' || siteVal === '亀山') ? siteVal : repSiteOfList(l);
+    const ek = `${kind}|${dt}|${proc}|${sub}|${site}`;
+    const e = entries[ek] || (entries[ek] = { kind, date: dt, proc, sub, site, cnt: 0, mats: {} });
     e.cnt += 1;
     rowMats.forEach(rm => {
       const m = e.mats[rm.mk] || (e.mats[rm.mk] = { mat: rm.mat, t: rm.t, qty: 0, w: 0 });
@@ -2028,7 +2077,7 @@ function repAddListToEntries(entries, l, targetMonth){
     }
   };
   if(repCutLabel(l) === '外注'){
-    addBucket('outcut', repDueStart(l), '切断', '外注');
+    addBucket('outcut', repDueStart(l), '切断', '外注', repSiteOfList(l));
   }
   const seen = new Set();
   (l.processes || []).map(repNormProc).forEach(p => {
@@ -2036,7 +2085,7 @@ function repAddListToEntries(entries, l, targetMonth){
     if(p === 'バンドソー' || !l.processStatus || l.processStatus[p] !== 'done') return;
     const dt = repDoneDate(l, p);
     const sub = p === '切断' ? repCutLabel(l) : '';
-    addBucket('done', dt, p, sub);
+    addBucket('done', dt, p, sub, repProcessSiteOfList(l, p));
   });
 }
 function repAffectedMonths(l){
@@ -2588,6 +2637,8 @@ async function exportAll(opts){
   const boards = await st.colGet('boards', null);
   const settings = await st.docGet('settings', 'cutSpeeds');
   const counter = await st.docGet('counters', 'serial');
+  let counterK = null;
+  try { counterK = await st.docGet('counters', 'serialK'); } catch(e){}
   const staffDocs = await st.colGet('staff', null);
   let reportSummaryDocs = [];
   try { reportSummaryDocs = (await st.colGet('reportSummaries', null)).filter(r => r.id !== '_meta'); } catch(e){}
@@ -2643,6 +2694,7 @@ async function exportAll(opts){
     stageBoard,
     cutSpeeds: settings ? settings.items : [],
     serialCounter: counter ? counter.last : 0,
+    serialCounterK: counterK ? counterK.last : 0,
     reportSummaries: reportSummaryDocs.map(r => stripServer(r.data)),
     staff: staffList
   };
@@ -2866,6 +2918,15 @@ async function restore(data){
         else if(c.last < targetCounter) tx.update('counters', 'serial', [{ p: ['last'], v: targetCounter }]);
       });
     }
+    const mxK = validLists.reduce((a, l) => { const m = /^K(\d{5})$/.exec(String(l.serial)); return m ? Math.max(a, +m[1]) : a; }, 0);
+    const targetCounterK = Math.min(99999, Math.max(mxK, parseInt(data.serialCounterK, 10) || 0));
+    if(targetCounterK > 0){
+      await st.runTx(async tx => {
+        const c = await tx.get('counters', 'serialK');
+        if(!c) tx.set('counters', 'serialK', { last: targetCounterK });
+        else if(c.last < targetCounterK) tx.update('counters', 'serialK', [{ p: ['last'], v: targetCounterK }]);
+      });
+    }
 
     if(reportSummaries.length){
       for(const rs of reportSummaries){
@@ -2947,7 +3008,7 @@ function initAuthListener(){
       }
       const prev = S.staff; S.staff = d;
       if(first){ first = false; enter(); }
-      else if(prev && (!eq(prev.allowedTabs, d.allowedTabs) || prev.role !== d.role || !eq(prev.actions, d.actions))){
+      else if(prev && (!eq(prev.allowedTabs, d.allowedTabs) || prev.role !== d.role || !eq(prev.actions, d.actions) || (prev.siteScope || 'all') !== (d.siteScope || 'all'))){
         applyPerms();
         switchTab(S.activeTab);
         toast('あなたの利用権限が更新されました');
@@ -3026,10 +3087,18 @@ const Sync = {
     if(S.B && S.B.clearLocalCache){
       try{ S.B.clearLocalCache(); }catch(e){}
     }
+    if(S.B && S.B.onStaffChange){
+      try{ S.B.onStaffChange(null); }catch(e){}
+    }
     showLogin();
   },
   isAdmin: () => Policy.admin(S.staff),
   canDeleteList: () => Policy.canDeleteList(S.staff),
+  siteScope: () => {
+    if(!S.staff || Policy.admin(S.staff)) return 'all';
+    return (S.staff.siteScope === '鈴鹿' || S.staff.siteScope === '亀山') ? S.staff.siteScope : 'all';
+  },
+  staffName: () => (S.staff && (S.staff.name || S.staff.staffId)) || '',
   staff: () => S.staff
 };
 
