@@ -517,7 +517,7 @@ body.on-stage .arch-toggle span{display:none}
 @media print{.site-bar{display:none!important}}
 </style>
   <script src="firebase-config.js?v=20261211a"></script>
-  <script src="sync.js?v=20261230e"></script>
+  <script src="sync.js?v=20261230f"></script>
 </head>
 <body>
 <header><div><h1>生産管理システム</h1></div></header>
@@ -671,7 +671,7 @@ body.on-stage .arch-toggle span{display:none}
 <div class="panel"><h2>荷下ろし一覧（配達のみ）</h2><div id="unloadUndoBar" class="unload-undo-bar no-print"></div><div id="unloadTable" class="tablewrap"></div><div id="unloadMoreWrap" class="no-print" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn secondary" id="unloadLoadMoreBtn" style="display:none">さらに過去50件を読み込む（最大60日前まで）</button><span id="unloadMoreInfo" class="help"></span></div></div>
 </section>
 <section id="delivery" class="page">
-<div class="panel" id="deliveryBoardPanel"><h2>配達表</h2><p class="help">通常案件は「備考」「登録番号」「伝票番号」を編集できます（配送イベントは日付・配送方法・各項目・削除が可能）。行の順番・メモは配達表専用で保存されます。</p><div class="stage-toolbar no-print"><button class="btn small" id="addDeliveryMemoBtn">メモ行を追加</button><label style="display:inline-flex;align-items:center;gap:4px;margin:0;font-size:11px;font-weight:700;color:#334155">日付<input type="date" id="deliveryTitleDate" style="width:auto;padding:3px 6px;font-size:11px"></label><label style="display:inline-flex;align-items:center;gap:4px;margin:0;font-size:11px;font-weight:700;color:#334155">拠点<select id="deliveryTitleSite" style="width:auto;padding:3px 6px;font-size:11px"><option value="本社">本社</option><option value="亀山">亀山</option></select></label><label class="inline-check" style="display:inline-flex;align-items:center;gap:4px;margin:0;font-size:11px;font-weight:700;color:#334155;cursor:pointer"><input type="checkbox" id="deliveryHideLoadedToday" style="width:auto;margin:0"> 今日積込完了も非表示</label><span class="dl-zoom-bar" title="配達表の拡大・縮小（スマホでは2本指ピンチでも拡大・縮小できます）"><button type="button" class="btn small secondary" id="dlZoomOutBtn" aria-label="縮小">－</button><button type="button" class="btn small secondary" id="dlZoomResetBtn" title="タップで100%に戻す">100%</button><button type="button" class="btn small secondary" id="dlZoomInBtn" aria-label="拡大">＋</button><button type="button" class="btn small secondary" id="dlZoomFitBtn" title="画面幅に全体を合わせる">全体</button></span><button class="btn small secondary" id="printDeliveryBtn">配達表を印刷</button><button class="btn small teal" id="exportDeliveryXlsxBtn">配達表をエクセル出力</button><span id="deliveryXlsxMsg" class="help"></span><span class="help dl-legend">製造状況：灰＝未開始 青＝開始 緑＝完了（切断・バンドソー・キリ穴・ショット・開先・曲げ）</span></div><div id="deliveryMethodFilterBar" class="dl-method-bar no-print"></div><div id="deliveryBoardTable" class="tablewrap"></div></div>
+<div class="panel" id="deliveryBoardPanel"><h2>配達表</h2><p class="help">通常案件は「備考」「登録番号」「伝票番号」を編集できます（配送イベントは日付・配送方法・各項目・削除が可能）。行の順番・メモは配達表専用で保存されます。</p><div class="stage-toolbar no-print"><button class="btn small" id="addDeliveryMemoBtn">メモ行を追加</button><label style="display:inline-flex;align-items:center;gap:4px;margin:0;font-size:11px;font-weight:700;color:#334155">日付<input type="date" id="deliveryTitleDate" style="width:auto;padding:3px 6px;font-size:11px"></label><label style="display:inline-flex;align-items:center;gap:4px;margin:0;font-size:11px;font-weight:700;color:#334155">拠点<select id="deliveryTitleSite" style="width:auto;padding:3px 6px;font-size:11px"><option value="本社">本社</option><option value="亀山">亀山</option><option value="本社&amp;亀山">本社&amp;亀山</option></select></label><label class="inline-check" style="display:inline-flex;align-items:center;gap:4px;margin:0;font-size:11px;font-weight:700;color:#334155;cursor:pointer"><input type="checkbox" id="deliveryHideLoadedToday" style="width:auto;margin:0"> 今日積込完了も非表示</label><span class="dl-zoom-bar" title="配達表の拡大・縮小（スマホでは2本指ピンチでも拡大・縮小できます）"><button type="button" class="btn small secondary" id="dlZoomOutBtn" aria-label="縮小">－</button><button type="button" class="btn small secondary" id="dlZoomResetBtn" title="タップで100%に戻す">100%</button><button type="button" class="btn small secondary" id="dlZoomInBtn" aria-label="拡大">＋</button><button type="button" class="btn small secondary" id="dlZoomFitBtn" title="画面幅に全体を合わせる">全体</button></span><button class="btn small secondary" id="printDeliveryBtn">配達表を印刷</button><button class="btn small teal" id="exportDeliveryXlsxBtn">配達表をエクセル出力</button><span id="deliveryXlsxMsg" class="help"></span><span class="help dl-legend">製造状況：灰＝未開始 青＝開始 緑＝完了（切断・バンドソー・キリ穴・ショット・開先・曲げ）</span></div><div id="deliveryMethodFilterBar" class="dl-method-bar no-print"></div><div id="deliveryBoardTable" class="tablewrap"></div></div>
 <details class="panel no-print" id="eventDetails"><summary>配送イベント登録（タップで開く）</summary><p class="help">外注先からの持ち込み、客先への納品などを登録できます。</p><div class="row"><div class="field"><label>日付</label><input id="eventDate" type="date"></div><div class="field"><label>配送方法</label><select id="eventMethod"><option value="">未指定</option><option>配達</option><option>本社引取</option><option>亀山引取</option><option>宅配便</option><option>傭車(宵積み)</option><option>傭車(当日積み)</option><option>外注先から直送</option></select></div><div class="field"><label>需要家</label><input id="eventCustomer" placeholder="需要家"></div></div><div class="row"><div class="field"><label>工事名</label><input id="eventJob" placeholder="工事名"></div><div class="field"><label>訪問先</label><input id="eventDestination" placeholder="訪問先"></div></div><div class="row"><div class="field"><label>登録番号</label><input id="eventSlip" placeholder="登録番号"></div><div class="field"><label>伝票番号</label><input id="eventSales" placeholder="伝票番号"></div></div><div class="row"><div class="field"><label>備考</label><input id="eventNote" placeholder="備考"></div></div><div class="btn-bar"><button class="btn" id="addEventBtn">イベント登録</button></div><div id="eventMsg" class="help"></div></details>
 <div class="panel print-only" style="display:none"><h2>配達表</h2><div id="deliveryPrintTable"></div></div>
 </section>
@@ -2532,7 +2532,7 @@ function exportFilteredEditLogs(){
 const EXPORT_LIST_HEADERS=[
  "工程番号","納期","納期終了日","配送方法","工事名","納入先","必要工程","合計穴数","穴径","部品名","枚数","板厚","材質","角重量合計","工程状態","工程作業日","完成山数","積込済山数",
  "需要家","備考","切断方法","総枚数","最大サイズ(mm)","山ID","積込履歴","登録番号","伝票番号","部品番号","横寸法","縦寸法","切断長さ","罫書き長さ","角重量(単位)","実重量","残数",
- "荷下ろし済山数","荷下ろし履歴","各工程完了担当者","各工程開始日時","各工程完了日時","各工程完了日","各工程メモ","部品加工区分","部品穴数","部品穴径","部品備考","全外注","案件状態","完了日","取込元ファイル","登録日時","拠点"
+ "荷下ろし済山数","荷下ろし履歴","各工程完了担当者","各工程開始日時","各工程完了日時","各工程完了日","各工程メモ","部品加工区分","部品穴数","部品穴径","部品備考","全外注","案件状態","完了日","取込元ファイル","登録日時","登録拠点","積み込み拠点","工程別拠点","登録者"
 ];
 function buildExportListRows(exList){
  const rows=[];
@@ -2560,12 +2560,16 @@ function buildExportListRows(exList){
   const closedTxt=l.closedDay||"";
   const srcFile=l.sourceFile||"";
   const createdTxt=exportFormatDateTime(l.createdAt||"");
+  const regSiteTxt=siteOfList(l);
+  const loadSiteTxt=loadSiteOfList(l);
+  const procSitesTxt=procs.map(p=>`${procLbl(p)}:${processSiteOfList(l,p)}`).join(" / ");
+  const createdByTxt=l.createdByName||"";
   (l.rows?.length?l.rows:[{}]).forEach(r=>{
    const rh=exportFormatRowHoles(r);
    rows.push([
     l.serial,dueStart(l),dueEnd(l),l.deliveryMethod||"",l.job,l.destination,procs.join(","),l.holeCount,(l.holeDiameters||[]).join(","),r.name,r.qty,r.thickness,r.material,(r.angleWeight!=null?num(r.qty)*num(r.angleWeight):r.weight),stages,dates,l.piles??"",loaded(l),
     l.customer||"",note,cutMethod,total(l,"qty"),maxSize??"",pileIds,hist,meta.slip||"",meta.sales||"",r.partNo,r.width,r.height,r.cutLength,r.markLength,r.angleWeight,r.actualWeight,r.remaining,
-    unloadedCount,unloadHist,doneBy,startedAt,completedAt,doneDates,procNotes,r.processType||"",rh.count,rh.dias,exportFormatRowNotes(r),isOut,stateTxt,closedTxt,srcFile,createdTxt,siteOfList(l)
+    unloadedCount,unloadHist,doneBy,startedAt,completedAt,doneDates,procNotes,r.processType||"",rh.count,rh.dias,exportFormatRowNotes(r),isOut,stateTxt,closedTxt,srcFile,createdTxt,regSiteTxt,loadSiteTxt,procSitesTxt,createdByTxt
    ]);
   });
  });
@@ -2944,7 +2948,7 @@ const DELIVERY_SITE_KEY="factory_link_delivery_site_v1";
  const dtEl=$("deliveryTitleDate"),stEl=$("deliveryTitleSite");
  if(dtEl&&!dtEl.value)dtEl.value=todayStr();
  if(stEl){
-  try{const saved=localStorage.getItem(DELIVERY_SITE_KEY);if(saved==="本社"||saved==="亀山")stEl.value=saved;}catch(e){}
+  try{const saved=localStorage.getItem(DELIVERY_SITE_KEY);if(saved==="本社"||saved==="亀山"||saved==="本社&亀山")stEl.value=saved;}catch(e){}
   stEl.addEventListener("change",()=>{try{localStorage.setItem(DELIVERY_SITE_KEY,stEl.value)}catch(e){}});
  }
 }
